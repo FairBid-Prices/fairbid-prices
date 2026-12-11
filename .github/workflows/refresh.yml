@@ -1,0 +1,27 @@
+name: Refresh prices
+
+on:
+  schedule:
+    - cron: "15 21 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Refresh prices
+        run: python3 refresh_prices.py
+      - name: Commit if changed
+        run: |
+          git config user.name "fairbid-bot"
+          git config user.email "actions@github.com"
+          git add products.json
+          git diff --cached --quiet || git commit -m "Daily price refresh"
+          git push
