@@ -8,7 +8,9 @@ Primary source (one request, already filtered to English sealed products):
     -> TCGplayer Market Price, refreshed daily from TCGCSV's free mirror.
     -> Response carries prices_as_of (ISO timestamp) and a products list.
 
-Fallback source (only if Pallet.Club is unreachable):
+Fallback source (if Pallet.Club is unreachable, or its feed is stale
+while TCGCSV already has a newer day -- Pallet lagged the Dec 11, 2026
+TCGCSV build by hours, which would have skipped that day's refresh):
     https://tcgcsv.com  (free daily mirror of TCGplayer data, no key/account)
     - https://tcgcsv.com/last-updated.txt        (single build timestamp)
     - https://tcgcsv.com/tcgplayer/3/groups      (Pokemon groups/sets)
@@ -154,6 +156,35 @@ def fetch_tcgcsv_fallback(known_ids):
     return price_date, prices
 
 
+def tcgcsv_price_date():
+    """Date of TCGCSV's latest daily build, or None if unreachable."""
+    try:
+        return http_get_text(f"{TCGCSV_BASE}/last-updated.txt")[:10] or None
+    except Exception:
+        return None
+
+
+def fallback_feed(old_by_id):
+    """TCGCSV prices over existing metadata.
+
+    Returns (price_date, feed_products, source). Raises on failure.
+    """
+    price_date, price_map = fetch_tcgcsv_fallback(set(old_by_id))
+    feed_products = []
+    for pid, old in old_by_id.items():
+        if pid in price_map:
+            feed_products.append({
+                "id": pid,
+                "name": old["name"],
+                "set": old["set"],
+                "era": old["era"],
+                "type": old["type"],
+                "market_price": price_map[pid],
+                "tcgplayer_url": old["tcgplayer_url"],
+            })
+    return price_date, feed_products, TCGCSV_SOURCE
+
+
 def build_products(feed_products, msrp, old_by_id, price_date, source):
     """Merge feed rows with MSRP + old data; return (products, stats)."""
     products = []
@@ -196,6 +227,20 @@ def main():
     try:
         price_date, feed_products, source = fetch_pallet()
         fallback = False
+        # Pallet can lag TCGCSV's daily build by hours. If TCGCSV already
+        # has a newer day than both Pallet and our file, take prices from
+        # TCGCSV now instead of skipping until tomorrow's run.
+        tcg_date = tcgcsv_price_date() if old_by_id else None
+        if tcg_date and tcg_date > price_date and tcg_date > (old_date or ""):
+            print(f"Pallet.Club feed is stale ({price_date}); TCGCSV has "
+                  f"{tcg_date}, using TCGCSV fallback.", file=sys.stderr)
+            try:
+                price_date, feed_products, source = fallback_feed(old_by_id)
+                fallback = True
+            except Exception as exc:
+                print(f"WARNING: TCGCSV fallback failed ({exc}); "
+                      f"keeping Pallet.Club {price_date} data.",
+                      file=sys.stderr)
     except Exception as exc:
         print(f"Pallet.Club fetch failed ({exc}); trying TCGCSV fallback...",
               file=sys.stderr)
@@ -204,24 +249,10 @@ def main():
                   "(it only updates prices for known products).", file=sys.stderr)
             return 1
         try:
-            price_date, price_map = fetch_tcgcsv_fallback(set(old_by_id))
+            price_date, feed_products, source = fallback_feed(old_by_id)
         except Exception as exc2:
             print(f"ERROR: TCGCSV fallback also failed: {exc2}", file=sys.stderr)
             return 1
-        # Rebuild from old metadata + fresh prices.
-        feed_products = []
-        for pid, old in old_by_id.items():
-            if pid in price_map:
-                feed_products.append({
-                    "id": pid,
-                    "name": old["name"],
-                    "set": old["set"],
-                    "era": old["era"],
-                    "type": old["type"],
-                    "market_price": price_map[pid],
-                    "tcgplayer_url": old["tcgplayer_url"],
-                })
-        source = TCGCSV_SOURCE
         fallback = True
 
     if not price_date:
