@@ -33,6 +33,12 @@ header{
 header h1{font-size:19px; margin:0; letter-spacing:.2px;}
 header .dates{font-size:11.5px; opacity:.92;}
 header .spacer{flex:1;}
+#account-btn{
+  border:1px solid rgba(246,241,231,.55); background:transparent; color:var(--cream);
+  border-radius:999px; padding:5px 12px; font-size:12.5px; font-weight:700; cursor:pointer;
+  min-height:32px; max-width:46vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+#account-btn .dot{color:var(--mint);}
 main{max-width:760px; margin:0 auto; padding:8px 10px 4px;}
 .tab{display:none;}
 .tab.active{display:block;}
@@ -166,6 +172,7 @@ form .check input{width:20px; height:20px; min-height:0;}
   <h1>FairBid</h1>
   <span class="dates" id="header-dates">Loading prices…</span>
   <span class="spacer"></span>
+  <button id="account-btn" type="button">Sign in</button>
 </header>
 <main>
   <section class="tab active" id="tab-sealed">
@@ -223,7 +230,8 @@ form .check input{width:20px; height:20px; min-height:0;}
 'use strict';
 /* FairBid web — static single-page app. Data: daily price files from the
    FairBid-Prices GitHub repo. Library: localStorage, schema v2 (same shape
-   as the Android app export). No accounts, no tracking. */
+   as the Android app export). Optional Google sign-in syncs the
+   library via Supabase; guest mode is local-only. No tracking. */
 const DATA_BASE = 'https://raw.githubusercontent.com/FairBid-Prices/fairbid-prices/main/';
 const SEALED_URL = DATA_BASE + 'products.json';
 const CARDS_URL = DATA_BASE + 'cards.json.gz';
@@ -326,6 +334,341 @@ function liveMsrp(e){
 const marketOf = e => { const m = liveMarket(e); return m != null ? m : (e.lastKnownMarket || 0); };
 const msrpOf = e => { const m = liveMsrp(e); return m != null ? m : (e.msrp != null ? e.msrp : null); };
 
+/* ---------- accounts + sync (Supabase, Google sign-in) ----------
+   REST + PKCE via fetch, no SDK/CDN: the publishable key is public by
+   design and Row Level Security is the boundary (see supabase/schema.sql).
+   Guest mode is unchanged: signed out, everything below is inert except
+   the local outbox, which records edits so a later sign-in can merge.
+   Sync model: per-entry rows, payload = schema-v2 entry verbatim,
+   last-write-wins by updatedAtMs, tombstones for deletes, offline outbox. */
+const SUPABASE_URL = 'https://lhexhgiaykdhxeusjikv.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_0Tza-cUH_tF0fJxTN-6LFA_g8r-N98R';
+const SESSION_KEY = 'fairbid_session_v1';
+const OUTBOX_KEY = 'fairbid_outbox_v1';
+const SYNC_META_KEY = 'fairbid_sync_meta_v1';
+const PKCE_KEY = 'fairbid_pkce_verifier';
+let session = loadJson(SESSION_KEY);       // {access_token, refresh_token, expires_at, user:{id,email}}
+let outbox = loadJson(OUTBOX_KEY) || [];   // [{entryId, op, listType, kind, payload, updatedAtMs, userId}]
+let syncMeta = loadJson(SYNC_META_KEY) || {}; // {userId, cursor, lastSyncAt}
+let syncState = 'idle';                    // idle | syncing | error | offline
+let syncTimer = null, syncInFlight = false, syncQueued = false;
+
+function loadJson(key){
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : null; }
+  catch(e){ return null; }
+}
+function storeJson(key, val){
+  try { val == null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(val)); }
+  catch(e){}
+}
+function ensureEntryMeta(){
+  let changed = false;
+  for (const list of ['collection','chase'])
+    for (const e of library[list]){
+      if (!e.entryId){ e.entryId = (e.kind==='card' ? 'card-' : '') + e.productId + '-' +
+        Math.random().toString(36).slice(2,10); changed = true; }
+      if (!e.updatedAtMs){ e.updatedAtMs = e.addedAtMs || Date.now(); changed = true; }
+    }
+  if (changed) saveLibrary();
+  return changed;
+}
+function queueOutbox(op, entry, listType){
+  const item = {entryId: entry.entryId, op, listType, kind: entry.kind || 'sealed',
+    payload: JSON.parse(JSON.stringify(entry)), updatedAtMs: entry.updatedAtMs,
+    userId: session ? session.user.id : null};
+  const i = outbox.findIndex(o => o.entryId === item.entryId &&
+    (o.userId === item.userId || o.userId == null || item.userId == null));
+  if (i >= 0) outbox[i] = item; else outbox.push(item);
+  storeJson(OUTBOX_KEY, outbox);
+  updateAccountBtn();
+}
+function touchEntry(entry, listType){
+  entry.updatedAtMs = Date.now();
+  queueOutbox('upsert', entry, listType);
+  scheduleSync();
+}
+function queueDelete(entry, listType){
+  entry.updatedAtMs = Date.now();
+  queueOutbox('delete', entry, listType);
+  scheduleSync();
+}
+function scheduleSync(){
+  if (!session) return;
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(() => syncNow('edit'), 1500);
+}
+function pendingCount(){
+  if (!session) return outbox.length;
+  return outbox.filter(o => o.userId == null || o.userId === session.user.id).length;
+}
+function syncStatusText(){
+  if (!session) return 'Not signed in — this device only.';
+  if (syncState === 'syncing') return 'Syncing…';
+  if (syncState === 'offline') return 'Offline — changes will sync when you reconnect (' + pendingCount() + ' pending).';
+  if (syncState === 'error') return 'Sync hit a problem — will retry (' + pendingCount() + ' pending).';
+  const last = syncMeta.lastSyncAt ? new Date(syncMeta.lastSyncAt).toLocaleTimeString([], {hour:'numeric', minute:'2-digit'}) : null;
+  return (last ? 'Synced ' + last + '.' : 'Signed in.') +
+    (pendingCount() ? ' ' + pendingCount() + ' change(s) pending.' : '');
+}
+function updateAccountBtn(){
+  const b = $('#account-btn');
+  if (!b) return;
+  if (!session){ b.textContent = 'Sign in'; return; }
+  const email = (session.user && session.user.email) || 'Account';
+  b.innerHTML = (syncState === 'syncing' ? '<span class="dot">●</span> ' : '') + esc(email);
+  const st = $('#account-sync-status');
+  if (st) st.textContent = syncStatusText();
+}
+
+/* ----- auth ----- */
+const b64url = buf => btoa(String.fromCharCode(...new Uint8Array(buf)))
+  .replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+async function signInGoogle(){
+  const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)).buffer);
+  const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
+  storeJson(PKCE_KEY, verifier);
+  const redirect = location.origin + location.pathname;
+  location.href = SUPABASE_URL + '/auth/v1/authorize?provider=google' +
+    '&redirect_to=' + encodeURIComponent(redirect) +
+    '&code_challenge=' + challenge + '&code_challenge_method=s256';
+}
+async function authTokenRequest(body){
+  const r = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=' + body.grant_type, {
+    method: 'POST',
+    headers: {apikey: SUPABASE_KEY, 'Content-Type': 'application/json'},
+    body: JSON.stringify(body)});
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error_description || data.msg || ('Sign-in failed (HTTP ' + r.status + ')'));
+  return data;
+}
+function saveSession(data){
+  session = {access_token: data.access_token, refresh_token: data.refresh_token,
+    expires_at: data.expires_at || Math.floor(Date.now()/1000) + (data.expires_in || 3600),
+    user: {id: data.user.id, email: data.user.email}};
+  storeJson(SESSION_KEY, session);
+  if (syncMeta.userId !== session.user.id)
+    syncMeta = {userId: session.user.id, cursor: null, lastSyncAt: null};
+  storeJson(SYNC_META_KEY, syncMeta);
+  updateAccountBtn();
+}
+async function handleAuthRedirect(){
+  const q = new URLSearchParams(location.search);
+  const code = q.get('code'), err = q.get('error_description') || q.get('error');
+  if (!code && !err) return false;
+  history.replaceState(null, '', location.pathname);
+  if (err){ toast('Sign-in failed: ' + err); return false; }
+  try {
+    const verifier = loadJson(PKCE_KEY);
+    storeJson(PKCE_KEY, null);
+    const data = await authTokenRequest({grant_type:'pkce', auth_code: code, code_verifier: verifier});
+    saveSession(data);
+    toast('Signed in as ' + session.user.email);
+    return true;
+  } catch(e){ toast(e.message); return false; }
+}
+async function freshSession(){
+  if (!session) return null;
+  if (session.expires_at && session.expires_at * 1000 > Date.now() + 60000) return session;
+  try {
+    const data = await authTokenRequest({grant_type:'refresh_token', refresh_token: session.refresh_token});
+    saveSession(data);
+    return session;
+  } catch(e){
+    if (!navigator.onLine) throw e;
+    session = null; storeJson(SESSION_KEY, null); updateAccountBtn();
+    toast('Session expired — sign in again to sync.');
+    return null;
+  }
+}
+async function signOut(){
+  const s = session;
+  session = null; storeJson(SESSION_KEY, null);
+  syncMeta = {}; storeJson(SYNC_META_KEY, syncMeta);
+  updateAccountBtn(); closeSheet();
+  toast('Signed out — your library stays on this device.');
+  if (s) try {
+    await fetch(SUPABASE_URL + '/auth/v1/logout', {method:'POST',
+      headers:{apikey: SUPABASE_KEY, Authorization: 'Bearer ' + s.access_token}});
+  } catch(e){}
+}
+async function deleteMyData(){
+  if (!session) return;
+  if (!confirm('Delete your FairBid account and all synced collection/chase data from the server?\n\n' +
+      'The copy in this browser stays as a guest library unless you clear it. Export first if you want a backup.')) return;
+  if (!confirm('This cannot be undone. Delete account and synced data now?')) return;
+  try {
+    const s = await freshSession();
+    if (!s) return;
+    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/delete_my_account', {
+      method:'POST',
+      headers:{apikey: SUPABASE_KEY, Authorization:'Bearer ' + s.access_token,
+        'Content-Type':'application/json'},
+      body:'{}'});
+    if (!r.ok) throw new Error('Delete failed (HTTP ' + r.status + ')');
+    outbox = outbox.filter(o => o.userId !== s.user.id);
+    storeJson(OUTBOX_KEY, outbox);
+    session = null; storeJson(SESSION_KEY, null);
+    syncMeta = {}; storeJson(SYNC_META_KEY, syncMeta);
+    updateAccountBtn(); closeSheet();
+    toast('Account and synced data deleted.');
+  } catch(e){ toast(e.message); }
+}
+
+/* ----- sync engine ----- */
+async function restFetch(path, opts){
+  const s = await freshSession();
+  if (!s) throw new Error('not signed in');
+  const r = await fetch(SUPABASE_URL + path, Object.assign({}, opts, {
+    headers: Object.assign({apikey: SUPABASE_KEY, Authorization: 'Bearer ' + s.access_token},
+      (opts && opts.headers) || {})}));
+  if (!r.ok) throw new Error('Sync failed (HTTP ' + r.status + ')');
+  return r;
+}
+function findLocal(entryId){
+  for (const list of ['collection','chase']){
+    const e = library[list].find(x => x.entryId === entryId);
+    if (e) return {entry: e, list};
+  }
+  return null;
+}
+function mergeRemote(rows){
+  let changed = false;
+  for (const row of rows){
+    const remoteMs = (row.payload && row.payload.updatedAtMs) || Date.parse(row.updated_at) || 0;
+    const local = findLocal(row.entry_id);
+    const queued = outbox.find(o => o.entryId === row.entry_id);
+    if (row.deleted_at){
+      if (local && remoteMs >= (local.entry.updatedAtMs || 0)){
+        library[local.list] = library[local.list].filter(x => x !== local.entry);
+        changed = true;
+      }
+      if (queued && queued.updatedAtMs <= remoteMs)
+        outbox = outbox.filter(o => o !== queued);
+      continue;
+    }
+    if (!local){
+      if (queued && queued.op === 'delete' && queued.updatedAtMs >= remoteMs) continue;
+      const entry = Object.assign({}, row.payload, {entryId: row.entry_id, updatedAtMs: remoteMs});
+      library[row.list_type].push(entry);
+      changed = true;
+    } else if (remoteMs > (local.entry.updatedAtMs || 0)){
+      library[local.list] = library[local.list].filter(x => x !== local.entry);
+      library[row.list_type].push(Object.assign({}, row.payload,
+        {entryId: row.entry_id, updatedAtMs: remoteMs}));
+      if (queued && queued.updatedAtMs <= remoteMs)
+        outbox = outbox.filter(o => o !== queued);
+      changed = true;
+    } else if ((local.entry.updatedAtMs || 0) > remoteMs && !queued){
+      queueOutbox('upsert', local.entry, local.list);
+    }
+  }
+  // Chase: one entry per product+variant — keep newest, tombstone the rest.
+  const byKey = new Map();
+  for (const e of library.chase){
+    const k = libKey(e), prev = byKey.get(k);
+    if (!prev || (e.updatedAtMs||0) > (prev.updatedAtMs||0)) byKey.set(k, e);
+  }
+  if (byKey.size !== library.chase.length){
+    for (const e of library.chase)
+      if (byKey.get(libKey(e)) !== e) queueOutbox('delete', e, 'chase');
+    library.chase = [...byKey.values()];
+    changed = true;
+  }
+  storeJson(OUTBOX_KEY, outbox);
+  if (changed) saveLibrary();
+  return changed;
+}
+async function syncNow(reason){
+  if (!session) return;
+  if (syncInFlight){ syncQueued = true; return; }
+  if (!navigator.onLine){ syncState = 'offline'; updateAccountBtn(); return; }
+  syncInFlight = true; syncState = 'syncing'; updateAccountBtn();
+  try {
+    const s = await freshSession();
+    if (!s){ syncState = 'idle'; return; }
+    ensureEntryMeta();
+    const firstSync = !syncMeta.cursor;
+    let path = '/rest/v1/library_entries?select=*&order=updated_at.asc';
+    if (syncMeta.cursor) path += '&updated_at=gt.' + encodeURIComponent(syncMeta.cursor);
+    const rows = await (await restFetch(path)).json();
+    let changed = mergeRemote(rows);
+    let cursor = syncMeta.cursor;
+    for (const row of rows) if (!cursor || row.updated_at > cursor) cursor = row.updated_at;
+    if (firstSync){
+      // Union merge: anything local the server has never seen gets queued.
+      const remoteIds = new Set(rows.map(r => r.entry_id));
+      for (const list of ['collection','chase'])
+        for (const e of library[list])
+          if (!remoteIds.has(e.entryId) && !outbox.find(o => o.entryId === e.entryId))
+            queueOutbox('upsert', e, list);
+    }
+    const mine = outbox.filter(o => o.userId == null || o.userId === s.user.id);
+    if (mine.length){
+      const body = mine.map(o => ({
+        user_id: s.user.id, entry_id: o.entryId, list_type: o.listType, kind: o.kind,
+        library_key: libKey(o.payload), payload: o.payload,
+        updated_at: new Date(o.updatedAtMs).toISOString(),
+        deleted_at: o.op === 'delete' ? new Date(o.updatedAtMs).toISOString() : null}));
+      await restFetch('/rest/v1/library_entries?on_conflict=user_id,entry_id', {
+        method:'POST',
+        headers:{'Content-Type':'application/json',
+          Prefer:'resolution=merge-duplicates,return=minimal'},
+        body: JSON.stringify(body)});
+      const pushed = new Set(mine.map(o => o.entryId + ':' + o.updatedAtMs));
+      outbox = outbox.filter(o => !pushed.has(o.entryId + ':' + o.updatedAtMs));
+      storeJson(OUTBOX_KEY, outbox);
+      for (const o of mine){
+        const iso = new Date(o.updatedAtMs).toISOString();
+        if (!cursor || iso > cursor) cursor = iso;
+      }
+    }
+    syncMeta = {userId: s.user.id, cursor, lastSyncAt: Date.now()};
+    storeJson(SYNC_META_KEY, syncMeta);
+    syncState = 'idle';
+    if (changed) renderAll();
+    if (reason === 'manual') toast('Synced');
+  } catch(e){
+    syncState = navigator.onLine ? 'error' : 'offline';
+    if (reason === 'manual') toast(e.message);
+  } finally {
+    syncInFlight = false; updateAccountBtn();
+    if (syncQueued){ syncQueued = false; syncNow('queued'); }
+  }
+}
+function accountSheet(){
+  if (!session){
+    openSheet(
+      '<button class="close" onclick="closeSheet()">✕</button><h2>Account</h2>' +
+      '<p class="note">FairBid works without an account — your collection and chase list ' +
+      'are stored in this browser. Sign in with Google to back them up and sync them ' +
+      'across devices. Signing in merges what is on this device with what is in your account; ' +
+      'nothing is discarded.</p>' +
+      '<div class="actions"><button class="btn" id="acct-signin">Sign in with Google</button></div>' +
+      '<p class="note"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms</a></p>');
+    $('#acct-signin').addEventListener('click', signInGoogle);
+    return;
+  }
+  openSheet(
+    '<button class="close" onclick="closeSheet()">✕</button><h2>Account</h2>' +
+    '<div class="sub">' + esc(session.user.email || '') + '</div>' +
+    '<p class="note" id="account-sync-status">' + esc(syncStatusText()) + '</p>' +
+    '<div class="actions">' +
+    '<button class="btn" id="acct-sync">Sync now</button>' +
+    '<button class="btn secondary" id="acct-export">Export library</button>' +
+    '<button class="btn secondary" id="acct-signout">Sign out</button>' +
+    '</div>' +
+    '<div class="secttl">Danger zone</div>' +
+    '<p class="note">Deletes your account and every synced entry from the server. ' +
+    'The copy in this browser remains as a guest library.</p>' +
+    '<div class="actions"><button class="btn danger" id="acct-delete">Delete my account &amp; synced data</button></div>' +
+    '<p class="note"><a href="privacy.html">Privacy policy</a> · <a href="terms.html">Terms</a></p>');
+  $('#acct-sync').addEventListener('click', () => syncNow('manual'));
+  $('#acct-export').addEventListener('click', exportLibrary);
+  $('#acct-signout').addEventListener('click', signOut);
+  $('#acct-delete').addEventListener('click', deleteMyData);
+}
+
+
 /* ---------- data loading ---------- */
 async function fetchSealed(){
   const r = await fetch(SEALED_URL + '?t=' + Date.now(), {cache:'no-cache'});
@@ -394,7 +737,9 @@ function updateHeader(){
     ' — one market price per printing; condition/grade pricing is not in the data yet.' +
     '<br>FairBid web is the price checker + collection/chase list. The live overlay ' +
     'over TikTok/Whatnot streams is Android-only (Apple does not allow apps to draw over other apps).' +
-    '<br>Your collection and chase list are stored only in this browser on this device.';
+    '<br>Your collection and chase list are stored in this browser' +
+    (session ? ' and synced to your account.' : ' — sign in to back them up and sync across devices.') +
+    ' <a href="privacy.html">Privacy</a> · <a href="terms.html">Terms</a>';
 }
 
 /* ---------- eBay links (same rules as the Android app) ---------- */
@@ -666,18 +1011,20 @@ function addForm(kind, id, variant, dest, preset){
       lastKnownMarket: it.lastKnownMarket, msrp: it.msrp, addedAtMs: now};
     if (isColl){
       const paidRaw = $('#f-paid').value;
-      library.collection.push(Object.assign(base, {
+      const entry = Object.assign(base, {
         quantity: Math.max(1, parseInt($('#f-qty').value, 10) || 1),
         pricePaidEach: paidRaw === '' ? null : parseFloat(paidRaw),
-        dateAcquired: $('#f-date').value || null}));
+        dateAcquired: $('#f-date').value || null});
+      library.collection.push(entry); touchEntry(entry, 'collection');
       toast('Added to Collection');
     } else {
       const existing = chaseEntry(kind, id, it.variant);
-      if (existing) library.chase = library.chase.filter(e => e !== existing);
+      if (existing){ library.chase = library.chase.filter(e => e !== existing); queueDelete(existing, 'chase'); }
       const tRaw = $('#f-target').value;
-      library.chase.push(Object.assign(base, {
+      const entry = Object.assign(base, {
         targetPrice: tRaw === '' ? null : parseFloat(tRaw),
-        notes: $('#f-notes').value || null}));
+        notes: $('#f-notes').value || null});
+      library.chase.push(entry); touchEntry(entry, 'chase');
       toast(existing ? 'Chase entry updated' : 'Added to Chase');
     }
     saveLibrary(); closeSheet(); renderAll();
@@ -842,7 +1189,7 @@ function editCollection(entryId){
     e.dateAcquired = $('#f-date').value || null;
     if (kind==='card'){ e.condition = $('#f-condition').value || null; e.grade = $('#f-grade').value || null; }
     e.lastKnownMarket = marketOf(e); if (kind==='sealed') e.msrp = msrpOf(e);
-    saveLibrary(); closeSheet(); renderAll(); toast('Saved');
+    touchEntry(e, 'collection'); saveLibrary(); closeSheet(); renderAll(); toast('Saved');
   });
 }
 function editChase(entryId){
@@ -869,7 +1216,7 @@ function editChase(entryId){
     e.notes = $('#f-notes').value || null;
     if (kind==='card'){ e.condition = $('#f-condition').value || null; e.grade = $('#f-grade').value || null; }
     e.lastKnownMarket = marketOf(e); if (kind==='sealed') e.msrp = msrpOf(e);
-    saveLibrary(); closeSheet(); renderAll(); toast('Saved');
+    touchEntry(e, 'chase'); saveLibrary(); closeSheet(); renderAll(); toast('Saved');
   });
 }
 function gotIt(entryId){
@@ -879,6 +1226,7 @@ function gotIt(entryId){
   const it = itemFor(kind, e.productId, e.variant || '');
   if (!it){ toast('Item no longer in catalog — edit it from the chase list instead.'); return; }
   library.chase = library.chase.filter(x => x !== e);
+  queueDelete(e, 'chase');
   saveLibrary();
   addForm(kind, e.productId, e.variant || '', 'collection',
     {quantity:1, pricePaidEach: Math.round(marketOf(e)*100)/100, condition:e.condition, grade:e.grade});
@@ -921,7 +1269,14 @@ function importLibrary(){
       const d = JSON.parse($('#import-text').value);
       if (!d || !Array.isArray(d.collection) || !Array.isArray(d.chase))
         throw new Error('That does not look like a FairBid library export.');
+      const importedIds = new Set([...d.collection, ...d.chase].map(x => x.entryId));
+      for (const list of ['collection','chase'])
+        for (const old of library[list])
+          if (!importedIds.has(old.entryId)) queueDelete(old, list);
       library = {schemaVersion:2, collection:d.collection, chase:d.chase};
+      ensureEntryMeta();
+      for (const list of ['collection','chase'])
+        for (const e2 of library[list]) touchEntry(e2, list);
       saveLibrary(); closeSheet(); renderAll();
       toast('Imported ' + d.collection.length + ' collection + ' + d.chase.length + ' chase entries');
     } catch(err){ $('#import-err').textContent = err.message; }
@@ -958,12 +1313,14 @@ document.addEventListener('click', e => {
     const e2 = library.collection.find(x => x.entryId === d.removeColl);
     if (e2 && confirm('Remove "' + e2.name + '" from your collection?')){
       library.collection = library.collection.filter(x => x !== e2);
+      queueDelete(e2, 'collection');
       saveLibrary(); renderAll(); toast('Removed');
     }
   } else if (d.removeChase){
     const e2 = library.chase.find(x => x.entryId === d.removeChase);
     if (e2 && confirm('Remove "' + e2.name + '" from your chase list?')){
       library.chase = library.chase.filter(x => x !== e2);
+      queueDelete(e2, 'chase');
       saveLibrary(); renderAll(); toast('Removed');
     }
   } else if (d.ebay){
@@ -976,8 +1333,14 @@ document.addEventListener('click', e => {
   else if (d.export) exportLibrary();
   else if (d.import) importLibrary();
 });
+$('#account-btn').addEventListener('click', accountSheet);
+window.addEventListener('online', () => syncNow('online'));
 (async function init(){
+  ensureEntryMeta();
+  updateAccountBtn();
   renderLibrary(); updateHeader();
+  const justSignedIn = await handleAuthRedirect();
+  if (session) syncNow(justSignedIn ? 'signin' : 'load');
   const jobs = [
     loadCatalog('sealed', fetchSealed, applySealed).catch(err => {
       $('#sealed-list').innerHTML = '<div class="empty"><b>Could not load sealed prices.</b><br>' +
