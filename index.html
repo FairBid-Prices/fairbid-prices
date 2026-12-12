@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FairBid — Sealed &amp; Card Prices</title>
+<meta name="description" content="FairBid web: Pokémon sealed and single-card market prices, MSRP vs market, collection and chase list.">
+<meta name="theme-color" content="#0B5D3B">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="FairBid">
+<link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAIAAACyr5FlAAAGXUlEQVR4nO3cf0zUdRzHcb53nPyWH8IkPC01VMgfuEpN/O2alLbM5WolZjnXajZzrtXKdM4/NFeayy39x3Rrs18YrZVB9mOSzgxZgopLRToF5YegwAnc3feuP3KijLd8FL4/qOfjXz53vrZ77u74eocWk5sdBnTFYfUA2BdxQEQcEBEHRMQBEXFARBwQEQdExAERcUBEHBARB0TEARFxQEQcEBEHRMQBEXFARBwQEQdExAERcUBEHBARB0TEARFxQEQcEBEHRMQBEXFARBwQEQdExAERcUBEHBARB0TEARFxQEQcEBEHRMQBEXFARBwQEQdExAERcUBEHBARB0TEARFxQEQcEBEHRMQBEXFARBwQEQdExAERcUBEHBARB0ThVg8ICwsLWzR59pbnXjHtn5uwbvm5uku3P9PDSXowGNB1nx5oavVeveatbb5S1VhfWV9TXu0pO3+u+srlu75nM9kijv8ep8PhdDgiXK64yKhBicmZYffe/NNzdZd+Lv8z/+jBw2fLrVqogjgsMDQldWlKztJpOeXVnq2FX+cVF1m9qGu857BSRtqQ7UtWfLtyfVrCAKu3dIE4rDdpeMZPb27KSBti9ZDOiMMWkuPi815bkxqfZPWQWxCHXaTEJWxbvNzqFbcgDhuZPnLs7MzxVq/oQBz2smzG41ZP6MCvsj3V5SU1TdNiIyLdSSlTRox+aWrO/QPTFO9txqhx8VExV1u9vT3zbvSxOFQubtpBKBRqbmstr/aUV3t2FxW+98yyRZNnq9zQ6XBMHD6q8PhRoxeq4GXFcD49sGrPdvWLoaPuGWzoHnXEYYZgKLT5hzzFw+6kFEPHqCMOkxw6c8Kv6yonYyOjjB6jiDhM0u73N7Q0qZx0anZ5UOyyAzc0t7VaPeE64jBJv3BXUmx/lZNVjfVGj1FEHCZ5ZHiGy+lUOVl6vsLoMYqIwwyapq2Y85TKSW9726EzJ43eo4g4DBfucG5YuHTqiDEqh78pOdTqazd6kqI+doX0yNptPbp5xam5m1f31pjbi42McicmZ6c/8OK0nJGpbpWb+AL+9/d9afQwdX0sDhvqYa83W52363xDXW/dW8/xsmIXH+3P/6SowOoVt+CZw3rXfO1r9u7a/duPVg/pjDis5Av4P/v91w8L9trq1eQGXlas5HQ43YnJDw8b6XTY8YGw46b/D6fDMStz/I4lrx94e/PMjCyr53RGHLYwItX9+avvvDX3WU3TrN7SgTjsQtO0VY89vX7BC1YP6UAc9vLyzHmLsx+1esV1fey3FRt+hlSa5HI64yKj0xIHjHEPnZc1aVZmVrhD6T/e1s7P3Vf6R13zlV4eeud45jCKX9cbvM3HL1TuOfzL89s3zNr4xsmqv1Vu2D8qeuWcBUbPU0EcJimv9szfurayXulpb+GE6REul9GTukUc5mm81rIu/1OVkwnRMVPSRxu9p1vEYarCsmJve5vKyQfvSzd6TLeIw1Q+PXC2tlrlpB2+vUIcZlP8qmNCTKzRS7pFHGZLiFZ61OMio41e0i3iMFWEy5U+cJDKSV/Ab/SYbhGHqeaOmxjp6qdystHbYvSYbhGHeZLj4t99cpHi4Yq6i4aOUdHHLp/3XWPcQz9essKdmKx4vqTyjKF7VBCHUVxOZ2xE1KCk5LGDhz2RNWlmRpb6J3oCQf3AX6WGzlNBHD3Vi58+v6GgrLihpbnX7/ZO8Z7DdkKh0JYC1T/mYSjisJ2dRQXHPLb4uixx2MuRilNr9u62esV1vOewkYOnT+Tu2GiHy1//Ig5b8Ov6tv35m777IhBU+tNQ5iAOi+nBYH7JwQ/2fXW6psrqLZ0RhzX8ul5Sefr70iN5xUU1VxutntM14jBQMBQK6IH2QKCp1dvobalpavRcrj1be7HsQsUxT4Xip34spMXkZlu9ATbFr7IQEQdExAERcUBEHBARB0TEARFxQEQcEBEHRMQBEXFARBwQEQdExAERcUBEHBARB0TEARFxQEQcEBEHRMQBEXFARBwQEQdExAERcUBEHBARB0TEARFxQEQcEBEHRMQBEXFARBwQEQdExAERcUBEHBARB0TEARFxQEQcEBEHRMQBEXFARBwQEQdE2kNlO6zeAJvimQMi4oCIOCAiDoiIAyLigIg4ICIOiIgDIuKAiDggIg6IiAMi4oCIOCD6B0nwfLYkoz6LAAAAAElFTkSuQmCC">
+<link rel="icon" href="data:image/png;base64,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">
+<style>
+:root{
+  --green:#0B5D3B; --green-dark:#08472D; --cream:#F6F1E7; --mint:#34D399;
+  --ink:#1A1A1A; --muted:#6B675E; --line:#E3DCCB; --card:#FFFFFF;
+  --red:#B3261E; --gold:#9A6B00;
+}
+*{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--cream); color:var(--ink); font-size:14px; line-height:1.35;
+  padding-bottom:calc(58px + env(safe-area-inset-bottom));
+}
+header{
+  position:sticky; top:0; z-index:20; background:var(--green); color:var(--cream);
+  padding:calc(8px + env(safe-area-inset-top)) 12px 8px;
+  display:flex; align-items:baseline; gap:8px; flex-wrap:wrap;
+}
+header h1{font-size:19px; margin:0; letter-spacing:.2px;}
+header .dates{font-size:11.5px; opacity:.92;}
+header .spacer{flex:1;}
+main{max-width:760px; margin:0 auto; padding:8px 10px 4px;}
+.tab{display:none;}
+.tab.active{display:block;}
+.controls{display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 8px;}
+.controls input[type=search]{
+  flex:1 1 100%; font-size:16px; padding:9px 11px; border:1px solid var(--line);
+  border-radius:9px; background:#fff; color:var(--ink); min-height:42px;
+}
+.controls select{
+  flex:1 1 30%; font-size:13px; padding:7px 6px; border:1px solid var(--line);
+  border-radius:8px; background:#fff; color:var(--ink); min-height:38px; min-width:0;
+}
+.controls label.toggle{
+  display:flex; align-items:center; gap:5px; font-size:12.5px; background:#fff;
+  border:1px solid var(--line); border-radius:8px; padding:0 9px; min-height:38px;
+}
+.count{font-size:11.5px; color:var(--muted); margin:0 2px 6px;}
+ul.rows{list-style:none; margin:0; padding:0; background:var(--card);
+  border:1px solid var(--line); border-radius:11px; overflow:hidden;}
+ul.rows li{
+  display:flex; gap:9px; align-items:center; padding:7px 10px;
+  border-bottom:1px solid var(--line); cursor:pointer; min-height:46px;
+}
+ul.rows li:last-child{border-bottom:none;}
+ul.rows li:active{background:#EFE9D8;}
+.thumb{width:34px; height:47px; object-fit:contain; flex:0 0 34px; background:#F1EBDC; border-radius:4px;}
+.rowmain{flex:1; min-width:0;}
+.rowname{font-weight:600; font-size:13.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.rowsub{font-size:11.5px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.rowprice{text-align:right; flex:0 0 auto;}
+.rowprice .mkt{font-weight:700; font-size:14px;}
+.rowprice .msrp{font-size:11px; color:var(--muted);}
+.gap-pos{color:var(--green); font-weight:600;}
+.gap-neg{color:var(--red); font-weight:600;}
+.badge{color:var(--green); font-weight:700; font-size:11.5px;}
+.summary{
+  background:var(--card); border:1px solid var(--line); border-radius:11px;
+  padding:10px 12px; margin-bottom:8px;
+}
+.summary .big{font-size:21px; font-weight:800;}
+.summary .lbl{font-size:10.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted);}
+.summary .grid{display:flex; gap:16px; flex-wrap:wrap; margin-top:4px;}
+.summary .grid div{min-width:90px;}
+.chips{display:flex; gap:6px; margin:0 0 8px; flex-wrap:wrap;}
+.chip{
+  border:1px solid var(--green); color:var(--green); background:transparent;
+  border-radius:999px; padding:5px 12px; font-size:12.5px; font-weight:600; cursor:pointer; min-height:32px;
+}
+.chip.on{background:var(--green); color:var(--cream);}
+.empty{
+  background:var(--card); border:1px dashed var(--line); border-radius:11px;
+  padding:22px 16px; text-align:center; color:var(--muted); font-size:13.5px;
+}
+.empty b{color:var(--ink);}
+.toolbar{display:flex; gap:6px; margin:8px 0; flex-wrap:wrap;}
+.btn{
+  border:1px solid var(--green); background:var(--green); color:var(--cream);
+  border-radius:9px; padding:9px 14px; font-size:13.5px; font-weight:700; cursor:pointer; min-height:40px;
+}
+.btn.secondary{background:transparent; color:var(--green);}
+.btn.danger{background:transparent; color:var(--red); border-color:var(--red);}
+.btn.small{padding:5px 10px; min-height:32px; font-size:12.5px; border-radius:8px;}
+.btn:active{opacity:.85;}
+.rowbtns{display:flex; gap:5px; flex-wrap:wrap; margin-top:5px;}
+footer{
+  max-width:760px; margin:10px auto 0; padding:8px 12px 14px;
+  font-size:11px; color:var(--muted); text-align:center;
+}
+footer a{color:var(--green);}
+nav#bottomnav{
+  position:fixed; left:0; right:0; bottom:0; z-index:30; background:var(--green-dark);
+  display:flex; padding-bottom:env(safe-area-inset-bottom);
+}
+nav#bottomnav button{
+  flex:1; background:none; border:none; color:#CFE3D8; font-size:11px; font-weight:600;
+  padding:7px 0 8px; cursor:pointer; min-height:52px;
+}
+nav#bottomnav button .ico{display:block; font-size:18px; line-height:1.1;}
+nav#bottomnav button.on{color:#fff; box-shadow:inset 0 3px 0 var(--mint);}
+.overlay{
+  position:fixed; inset:0; z-index:40; background:rgba(10,30,20,.55);
+  display:none; align-items:flex-end; justify-content:center;
+}
+.overlay.open{display:flex;}
+.sheet{
+  background:var(--cream); width:100%; max-width:760px; max-height:92vh; overflow-y:auto;
+  border-radius:16px 16px 0 0; padding:14px 16px calc(16px + env(safe-area-inset-bottom));
+  -webkit-overflow-scrolling:touch;
+}
+.sheet h2{margin:0 26px 2px 0; font-size:17px;}
+.sheet .sub{color:var(--muted); font-size:12.5px; margin-bottom:8px;}
+.sheet .close{
+  float:right; border:none; background:#E7DFCB; width:32px; height:32px; border-radius:50%;
+  font-size:16px; cursor:pointer; color:var(--ink);
+}
+.kv{display:flex; gap:18px; flex-wrap:wrap; margin:8px 0;}
+.kv .lbl{font-size:10.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted);}
+.kv .val{font-size:17px; font-weight:800;}
+.kv .val.small{font-size:14px;}
+.detailimg{display:block; max-height:300px; max-width:100%; margin:6px auto; border-radius:8px;}
+.vchips{display:flex; gap:6px; flex-wrap:wrap; margin:6px 0;}
+.vchip{
+  border:1px solid var(--line); background:#fff; border-radius:999px; padding:5px 11px;
+  font-size:12px; cursor:pointer; min-height:30px;
+}
+.vchip.on{border-color:var(--green); background:var(--green); color:var(--cream); font-weight:700;}
+.secttl{font-size:11px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin:12px 0 4px;}
+.sheet .actions{display:flex; gap:7px; flex-wrap:wrap; margin-top:14px;}
+.sheet .actions .btn{flex:1 1 30%;}
+form .field{margin:10px 0;}
+form label{display:block; font-size:12px; font-weight:700; color:var(--muted); margin-bottom:3px;}
+form input,form select,form textarea{
+  width:100%; font-size:16px; padding:9px 10px; border:1px solid var(--line);
+  border-radius:9px; background:#fff; color:var(--ink); min-height:42px;
+}
+form textarea{min-height:90px; font-size:13px;}
+form .check{display:flex; align-items:center; gap:8px; font-size:13.5px; font-weight:600; color:var(--ink);}
+form .check input{width:20px; height:20px; min-height:0;}
+.note{font-size:12px; color:var(--muted);}
+.err{color:var(--red); font-size:12.5px; font-weight:600;}
+.loading{padding:26px 10px; text-align:center; color:var(--muted);}
+.toast{
+  position:fixed; left:50%; transform:translateX(-50%); bottom:calc(66px + env(safe-area-inset-bottom));
+  background:var(--ink); color:#fff; padding:9px 16px; border-radius:999px; font-size:13px;
+  z-index:60; display:none; max-width:92vw; text-align:center;
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>FairBid</h1>
+  <span class="dates" id="header-dates">Loading prices…</span>
+  <span class="spacer"></span>
+</header>
+<main>
+  <section class="tab active" id="tab-sealed">
+    <div class="controls">
+      <input type="search" id="sealed-q" placeholder="Search sealed — name or set" autocomplete="off">
+      <select id="sealed-era" aria-label="Era"></select>
+      <select id="sealed-type" aria-label="Type"></select>
+      <select id="sealed-sort" aria-label="Sort">
+        <option value="price-desc">Price: high → low</option>
+        <option value="price-asc">Price: low → high</option>
+        <option value="gap-desc">MSRP gap: biggest</option>
+        <option value="name">Name A–Z</option>
+      </select>
+      <label class="toggle"><input type="checkbox" id="sealed-msrp"> MSRP only</label>
+    </div>
+    <p class="count" id="sealed-count"></p>
+    <div id="sealed-list"><div class="loading">Loading sealed prices…</div></div>
+  </section>
+
+  <section class="tab" id="tab-cards">
+    <div class="controls">
+      <input type="search" id="cards-q" placeholder="Search cards — name, number, set (e.g. charizard 199)" autocomplete="off">
+      <select id="cards-set" aria-label="Set"></select>
+      <select id="cards-rarity" aria-label="Rarity"></select>
+      <select id="cards-sort" aria-label="Sort">
+        <option value="price-desc">Price: high → low</option>
+        <option value="price-asc">Price: low → high</option>
+        <option value="name">Name A–Z</option>
+      </select>
+    </div>
+    <p class="count" id="cards-count"></p>
+    <div id="cards-list"><div class="loading">Loading card prices…</div></div>
+  </section>
+
+  <section class="tab" id="tab-collection">
+    <div id="collection-body"></div>
+  </section>
+
+  <section class="tab" id="tab-chase">
+    <div id="chase-body"></div>
+  </section>
+</main>
+<footer id="footer"></footer>
+
+<nav id="bottomnav">
+  <button data-tab="sealed" class="on"><span class="ico">▦</span>Sealed</button>
+  <button data-tab="cards"><span class="ico">🂡</span>Cards</button>
+  <button data-tab="collection"><span class="ico">★</span>Collection</button>
+  <button data-tab="chase"><span class="ico">◎</span>Chase</button>
+</nav>
+
+<div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+'use strict';
+/* FairBid web — static single-page app. Data: daily price files from the
+   FairBid-Prices GitHub repo. Library: localStorage, schema v2 (same shape
+   as the Android app export). No accounts, no tracking. */
+const DATA_BASE = 'https://raw.githubusercontent.com/FairBid-Prices/fairbid-prices/main/';
+const SEALED_URL = DATA_BASE + 'products.json';
+const CARDS_URL = DATA_BASE + 'cards.json.gz';
+const LIB_KEY = 'fairbid_library_v1';
+const CONDITIONS = ['NM','LP','MP','HP','DMG'];
+const GRADES = ['Raw','PSA 10','PSA 9','PSA 8','CGC 10','CGC 9.5','CGC 9','BGS 10','BGS 9.5','BGS 9','SGC 10','Other graded'];
+
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const usd = v => v == null || isNaN(v) ? '—' :
+  '$' + Number(v).toLocaleString('en-US',{minimumFractionDigits:2, maximumFractionDigits:2});
+const signedUsd = v => (v >= 0 ? '+' : '−') + usd(Math.abs(v));
+const signedPct = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1) + '%';
+const todayIso = () => { const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
+let toastTimer = null;
+function toast(msg){
+  const t = $('#toast'); t.textContent = msg; t.style.display = 'block';
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => t.style.display = 'none', 2600);
+}
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'')
+  .replace(/[^a-z0-9/ ]+/g,' ').replace(/\s+/g,' ').trim();
+const tokensOf = s => norm(s).split(' ').filter(Boolean);
+
+/* ---------- catalog cache (IndexedDB, localStorage fallback) ---------- */
+const idb = {
+  db: null,
+  open(){ return new Promise(res => {
+    if (!window.indexedDB) return res(null);
+    const req = indexedDB.open('fairbid-web', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('catalogs');
+    req.onsuccess = () => { idb.db = req.result; res(idb.db); };
+    req.onerror = () => res(null);
+  });},
+  async get(key){
+    if (!idb.db) await idb.open();
+    if (!idb.db) { try { const v = localStorage.getItem('fbcat_' + key); return v ? JSON.parse(v) : null; } catch(e){ return null; } }
+    return new Promise(res => {
+      const rq = idb.db.transaction('catalogs').objectStore('catalogs').get(key);
+      rq.onsuccess = () => res(rq.result || null); rq.onerror = () => res(null);
+    });
+  },
+  async set(key, val){
+    if (!idb.db) await idb.open();
+    if (!idb.db) { try { localStorage.setItem('fbcat_' + key, JSON.stringify(val)); } catch(e){} return; }
+    return new Promise(res => {
+      const tx = idb.db.transaction('catalogs','readwrite');
+      tx.objectStore('catalogs').put(val, key);
+      tx.oncomplete = () => res(); tx.onerror = () => res();
+    });
+  }
+};
+
+/* ---------- state ---------- */
+let sealed = null;          // {price_date, products:[...]}
+let sealedById = new Map();
+let cards = null;           // decoded columnar catalog
+let cardRows = [];          // {id,name,set,abbr,number,rarity,variant,market}
+let cardByKey = new Map();  // 'card:<id>:<variant>' -> row
+let cardIndex = null;       // {tokens:[sorted], postings:Map, byNumber:Map}
+let library = loadLibrary();
+
+function loadLibrary(){
+  try {
+    const raw = localStorage.getItem(LIB_KEY);
+    if (!raw) return {schemaVersion:2, collection:[], chase:[]};
+    const d = JSON.parse(raw);
+    if (!d || !Array.isArray(d.collection) || !Array.isArray(d.chase))
+      return {schemaVersion:2, collection:[], chase:[]};
+    return {schemaVersion:2, collection:d.collection, chase:d.chase};
+  } catch(e){ return {schemaVersion:2, collection:[], chase:[]}; }
+}
+function saveLibrary(){
+  try { localStorage.setItem(LIB_KEY, JSON.stringify(
+    {schemaVersion:2, collection:library.collection, chase:library.chase})); }
+  catch(e){ toast('Could not save — browser storage is full or blocked.'); }
+}
+const libKey = e => (e.kind || 'sealed') + ':' + e.productId + ':' + (e.variant || '');
+function ownedQty(kind, id, variant){
+  return library.collection.filter(e => (e.kind||'sealed')===kind && e.productId===id && (e.variant||'')===(variant||''))
+    .reduce((s,e) => s + (e.quantity||1), 0);
+}
+function chaseEntry(kind, id, variant){
+  return library.chase.find(e => (e.kind||'sealed')===kind && e.productId===id && (e.variant||'')===(variant||'')) || null;
+}
+function liveMarket(e){
+  if ((e.kind||'sealed') === 'card'){
+    const r = cardByKey.get(libKey(e));
+    return r && r.market != null ? r.market : null;
+  }
+  const p = sealedById.get(e.productId);
+  return p ? p.market_price : null;
+}
+function liveMsrp(e){
+  if ((e.kind||'sealed') === 'card') return null;
+  const p = sealedById.get(e.productId);
+  return p ? p.msrp : null;
+}
+const marketOf = e => { const m = liveMarket(e); return m != null ? m : (e.lastKnownMarket || 0); };
+const msrpOf = e => { const m = liveMsrp(e); return m != null ? m : (e.msrp != null ? e.msrp : null); };
+
+/* ---------- data loading ---------- */
+async function fetchSealed(){
+  const r = await fetch(SEALED_URL + '?t=' + Date.now(), {cache:'no-cache'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return await r.json();
+}
+async function fetchCards(){
+  const r = await fetch(CARDS_URL + '?t=' + Date.now(), {cache:'no-cache'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  if (typeof DecompressionStream === 'undefined')
+    throw new Error('This browser cannot decompress the card catalog (needs a newer Safari/Chrome).');
+  const stream = r.body.pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(stream).text());
+}
+async function loadCatalog(key, fetcher, apply){
+  const cached = await idb.get(key);
+  let shown = false;
+  if (cached && cached.data){ apply(cached.data); shown = true; }
+  const fresh = cached && cached.fetchedOn === todayIso();
+  if (!fresh){
+    try {
+      const data = await fetcher();
+      if (!cached || !cached.data || (data.price_date || '') >= (cached.data.price_date || '')){
+        apply(data);
+        await idb.set(key, {fetchedOn: todayIso(), data});
+      } else {
+        await idb.set(key, {fetchedOn: todayIso(), data: cached.data});
+      }
+      shown = true;
+    } catch(e){
+      if (!shown) throw e;
+    }
+  }
+  return shown;
+}
+function applySealed(data){
+  sealed = data;
+  sealedById = new Map(data.products.map(p => [p.id, p]));
+  buildSealedFilters(); renderSealed(); updateHeader(); renderLibrary();
+}
+function applyCards(data){
+  cards = data;
+  cardRows = data.cards.map(r => ({
+    id: r[0], name: r[1],
+    set: data.sets[r[2]] ? data.sets[r[2]][1] : '',
+    abbr: data.sets[r[2]] ? data.sets[r[2]][2] : '',
+    number: r[3] || '',
+    rarity: data.rarities[r[4]] || '',
+    variant: data.variants[r[5]] || '',
+    market: r[6] == null ? null : r[6] / 100
+  }));
+  cardByKey = new Map(cardRows.map(r => ['card:' + r.id + ':' + r.variant, r]));
+  buildCardIndex(); buildCardFilters(); renderCards(); updateHeader(); renderLibrary();
+}
+function updateHeader(){
+  const parts = [];
+  if (sealed) parts.push('Sealed ' + sealed.price_date);
+  if (cards) parts.push('Cards ' + cards.price_date);
+  $('#header-dates').textContent = parts.length ? 'Prices as of ' + parts.join(' · ') : 'Loading prices…';
+  $('#footer').innerHTML =
+    'Sealed prices: <a href="https://www.pallet.club/leaderboard/sealed" target="_blank" rel="noopener">' +
+    'Pallet.Club Sealed Product Index</a>, TCGplayer Market Price' +
+    (sealed ? ' (' + esc(sealed.price_date) + ')' : '') +
+    '<br>Card prices: TCGplayer Market Price via TCGCSV' +
+    (cards ? ' (' + esc(cards.price_date) + ')' : '') +
+    ' — one market price per printing; condition/grade pricing is not in the data yet.' +
+    '<br>FairBid web is the price checker + collection/chase list. The live overlay ' +
+    'over TikTok/Whatnot streams is Android-only (Apple does not allow apps to draw over other apps).' +
+    '<br>Your collection and chase list are stored only in this browser on this device.';
+}
+
+/* ---------- eBay links (same rules as the Android app) ---------- */
+const cleanQ = s => String(s || '').replace(/[\[\]()]/g,' ').replace(/['’]/g,'').replace(/\s+/g,' ').trim();
+function ebaySealedUrl(name){
+  return 'https://www.ebay.com/sch/i.html?' + new URLSearchParams({
+    _nkw: 'Pokemon ' + cleanQ(name) + ' sealed', LH_BIN:'1', _sop:'15',
+    LH_ItemCondition:'1000', LH_PrefLoc:'1'}).toString();
+}
+function ebayCardUrl(r, grade){
+  const g = grade && grade !== 'Raw' ? ' ' + grade : '';
+  return 'https://www.ebay.com/sch/i.html?' + new URLSearchParams({
+    _nkw: 'Pokemon ' + cleanQ(r.name) + ' ' + cleanQ(r.number) + ' ' + cleanQ(r.set) + g,
+    LH_BIN:'1', _sop:'15', LH_PrefLoc:'1'}).toString();
+}
+
+/* ---------- sealed tab ---------- */
+function buildSealedFilters(){
+  if (!sealed) return;
+  const eras = [...new Set(sealed.products.map(p => p.era).filter(Boolean))].sort();
+  const types = [...new Set(sealed.products.map(p => p.type).filter(Boolean))].sort();
+  const eraSel = $('#sealed-era'), typeSel = $('#sealed-type');
+  const ev = eraSel.value, tv = typeSel.value;
+  eraSel.innerHTML = '<option value="">All eras</option>' + eras.map(e => '<option>' + esc(e) + '</option>').join('');
+  typeSel.innerHTML = '<option value="">All types</option>' + types.map(t => '<option>' + esc(t) + '</option>').join('');
+  eraSel.value = ev; typeSel.value = tv;
+}
+function gapHtml(p){
+  if (p.msrp == null) return '<span class="msrp">MSRP not listed</span>';
+  const gap = p.market_price - p.msrp, pct = p.msrp ? gap / p.msrp * 100 : 0;
+  return '<span class="msrp">MSRP ' + usd(p.msrp) + ' · </span>' +
+    '<span class="' + (gap >= 0 ? 'gap-pos' : 'gap-neg') + '">' + signedUsd(gap) + ' (' + signedPct(pct) + ')</span>';
+}
+function libBadge(kind, id, variant){
+  const q = ownedQty(kind, id, variant), c = chaseEntry(kind, id, variant);
+  const bits = [];
+  if (c) bits.push('★ CHASE' + (c.targetPrice != null ? ' · target ' + usd(c.targetPrice) : ''));
+  if (q) bits.push('In collection ×' + q);
+  return bits.length ? '<div class="badge">' + esc(bits.join('  ·  ')) + '</div>' : '';
+}
+function renderSealed(){
+  const box = $('#sealed-list');
+  if (!sealed){ box.innerHTML = '<div class="loading">Loading sealed prices…</div>'; return; }
+  const q = norm($('#sealed-q').value), era = $('#sealed-era').value,
+        type = $('#sealed-type').value, sort = $('#sealed-sort').value,
+        msrpOnly = $('#sealed-msrp').checked;
+  const qt = q ? q.split(' ') : [];
+  let rows = sealed.products.filter(p =>
+    (!era || p.era === era) && (!type || p.type === type) &&
+    (!msrpOnly || p.msrp != null) &&
+    qt.every(t => norm(p.name + ' ' + p.set).includes(t)));
+  const gap = p => p.msrp == null ? -Infinity : p.market_price - p.msrp;
+  rows.sort((a,b) =>
+    sort === 'price-asc' ? a.market_price - b.market_price :
+    sort === 'gap-desc' ? gap(b) - gap(a) :
+    sort === 'name' ? a.name.localeCompare(b.name) :
+    b.market_price - a.market_price);
+  $('#sealed-count').textContent = rows.length.toLocaleString() + ' sealed products' +
+    (rows.length > 150 ? ' — showing first 150, search to narrow' : '');
+  box.innerHTML = '<ul class="rows">' + rows.slice(0,150).map(p =>
+    '<li data-sealed="' + p.id + '"><div class="rowmain">' +
+    '<div class="rowname">' + esc(p.name) + '</div>' +
+    '<div class="rowsub">' + esc(p.set) + (p.type ? ' · ' + esc(p.type) : '') + '</div>' +
+    libBadge('sealed', p.id, '') +
+    '</div><div class="rowprice"><div class="mkt">' + usd(p.market_price) + '</div>' +
+    '<div>' + gapHtml(p) + '</div></div></li>').join('') + '</ul>';
+}
+
+/* ---------- cards tab ---------- */
+function buildCardIndex(){
+  const postings = new Map(), byNumber = new Map();
+  const add = (tok, i) => { let a = postings.get(tok); if (!a){ a = []; postings.set(tok, a); } a.push(i); };
+  cardRows.forEach((r, i) => {
+    const toks = new Set([...tokensOf(r.name), ...tokensOf(r.set), ...tokensOf(r.abbr)]);
+    toks.forEach(t => add(t, i));
+    const num = norm(r.number);
+    if (num){
+      let a = byNumber.get(num); if (!a){ a = []; byNumber.set(num, a); } a.push(i);
+      const head = num.split('/')[0].replace(/^0+(?=\d)/,'');
+      if (head && head !== num) add('num:' + head, i);
+    }
+  });
+  cardIndex = {tokens: [...postings.keys()].sort(), postings, byNumber};
+}
+function prefixRows(prefix){
+  const toks = cardIndex.tokens, out = new Set();
+  let lo = 0, hi = toks.length;
+  while (lo < hi){ const mid = (lo + hi) >> 1; if (toks[mid] < prefix) lo = mid + 1; else hi = mid; }
+  for (let i = lo; i < toks.length && toks[i].startsWith(prefix); i++)
+    for (const r of cardIndex.postings.get(toks[i])) out.add(r);
+  return out;
+}
+function searchCards(query){
+  const q = norm(query);
+  if (!q) return null;
+  let result = null;
+  for (const tok of q.split(' ')){
+    let hits;
+    if (tok.includes('/')){
+      hits = new Set(cardIndex.byNumber.get(tok) || []);
+      const head = tok.split('/')[0].replace(/^0+(?=\d)/,'');
+      for (const r of (cardIndex.postings.get('num:' + head) || []))
+        if (norm(cardRows[r].number).startsWith(tok)) hits.add(r);
+    } else if (/^\d+$/.test(tok)){
+      hits = new Set(cardIndex.postings.get('num:' + tok.replace(/^0+(?=\d)/,'')) || []);
+      for (const r of prefixRows(tok)) hits.add(r);
+    } else {
+      hits = prefixRows(tok);
+    }
+    result = result === null ? hits : new Set([...result].filter(r => hits.has(r)));
+    if (!result.size) break;
+  }
+  return [...result].map(i => cardRows[i]);
+}
+function buildCardFilters(){
+  if (!cards) return;
+  const setSel = $('#cards-set'), rarSel = $('#cards-rarity');
+  const sv = setSel.value, rv = rarSel.value;
+  const sets = cards.sets.map(s => s[1]).slice().sort();
+  setSel.innerHTML = '<option value="">All sets</option>' + sets.map(s => '<option>' + esc(s) + '</option>').join('');
+  rarSel.innerHTML = '<option value="">All rarities</option>' +
+    cards.rarities.slice().sort().map(s => '<option>' + esc(s) + '</option>').join('');
+  setSel.value = sv; rarSel.value = rv;
+}
+function renderCards(){
+  const box = $('#cards-list');
+  if (!cards){ box.innerHTML = '<div class="loading">Loading card prices…</div>'; return; }
+  const set = $('#cards-set').value, rarity = $('#cards-rarity').value, sort = $('#cards-sort').value;
+  let rows = searchCards($('#cards-q').value);
+  const searching = rows !== null;
+  if (!searching) rows = cardRows.filter(r => r.market != null);
+  rows = rows.filter(r => (!set || r.set === set) && (!rarity || r.rarity === rarity));
+  rows.sort((a,b) =>
+    sort === 'price-asc' ? (a.market ?? Infinity) - (b.market ?? Infinity) :
+    sort === 'name' ? a.name.localeCompare(b.name) || (b.market||0) - (a.market||0) :
+    (b.market||0) - (a.market||0));
+  $('#cards-count').textContent = (searching ? rows.length.toLocaleString() + ' matching printings'
+      : cardRows.length.toLocaleString() + ' printings — most valuable first, search by name/number/set') +
+    (rows.length > 100 ? ' — showing first 100' : '');
+  box.innerHTML = '<ul class="rows">' + rows.slice(0,100).map(r =>
+    '<li data-card="' + esc(libKey({kind:'card', productId:r.id, variant:r.variant})) + '">' +
+    '<img class="thumb" loading="lazy" alt="" src="https://tcgplayer-cdn.tcgplayer.com/product/' + r.id + '_200w.jpg" onerror="this.style.visibility=\'hidden\'">' +
+    '<div class="rowmain"><div class="rowname">' + esc(r.name) + '</div>' +
+    '<div class="rowsub">' + esc(r.set) + (r.number ? ' · ' + esc(r.number) : '') +
+    (r.variant ? ' · ' + esc(r.variant) : '') + (r.rarity ? ' · ' + esc(r.rarity) : '') + '</div>' +
+    libBadge('card', r.id, r.variant) +
+    '</div><div class="rowprice"><div class="mkt">' + usd(r.market) + '</div>' +
+    '<div class="msrp">market</div></div></li>').join('') + '</ul>';
+}
+</script>
+<script>
+'use strict';
+/* ---------- detail sheets + forms ---------- */
+function openSheet(html){ $('#sheet').innerHTML = html; $('#overlay').classList.add('open'); $('#sheet').scrollTop = 0; }
+function closeSheet(){ $('#overlay').classList.remove('open'); }
+$('#overlay').addEventListener('click', e => { if (e.target === $('#overlay')) closeSheet(); });
+
+function sealedDetail(p){
+  const gap = p.msrp == null ? null : p.market_price - p.msrp;
+  openSheet(
+    '<button class="close" onclick="closeSheet()">✕</button>' +
+    '<h2>' + esc(p.name) + '</h2>' +
+    '<div class="sub">' + esc(p.set) + (p.type ? ' · ' + esc(p.type) : '') + (p.era ? ' · ' + esc(p.era) : '') + '</div>' +
+    libBadge('sealed', p.id, '') +
+    '<div class="kv"><div><div class="lbl">Market</div><div class="val">' + usd(p.market_price) + '</div></div>' +
+    '<div><div class="lbl">MSRP</div><div class="val">' + (p.msrp == null ? 'not listed' : usd(p.msrp)) + '</div></div>' +
+    (gap == null ? '' : '<div><div class="lbl">Gap</div><div class="val ' + (gap>=0?'gap-pos':'gap-neg') + '">' +
+      signedUsd(gap) + ' (' + signedPct(p.msrp ? gap/p.msrp*100 : 0) + ')</div></div>') +
+    '</div>' +
+    '<p class="note">Prices as of ' + esc(sealed ? sealed.price_date : '') + '.</p>' +
+    '<div class="actions">' +
+    '<button class="btn" onclick="addForm(\'sealed\',' + p.id + ',\'\',\'collection\')">Add to Collection</button>' +
+    '<button class="btn secondary" onclick="addForm(\'sealed\',' + p.id + ',\'\',\'chase\')">Add to Chase</button>' +
+    '<a class="btn secondary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(ebaySealedUrl(p.name)) + '">eBay search</a>' +
+    '<a class="btn secondary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.tcgplayer.com/product/' + p.id + '">TCGplayer</a>' +
+    '</div>');
+}
+function cardDetail(r){
+  const siblings = cardRows.filter(x => x.id === r.id);
+  const others = cardRows.filter(x => x.name === r.name && x.id !== r.id)
+    .sort((a,b) => (b.market||0) - (a.market||0)).slice(0,12);
+  const chip = x => '<button class="vchip' + (x === r ? ' on' : '') + '" data-card="' +
+    esc(libKey({kind:'card', productId:x.id, variant:x.variant})) + '">' +
+    esc(x.variant || 'Normal') + ' · ' + usd(x.market) + '</button>';
+  const ochip = x => '<button class="vchip" data-card="' +
+    esc(libKey({kind:'card', productId:x.id, variant:x.variant})) + '">' +
+    esc(x.set) + (x.number ? ' ' + esc(x.number) : '') + ' · ' + usd(x.market) + '</button>';
+  openSheet(
+    '<button class="close" onclick="closeSheet()">✕</button>' +
+    '<h2>' + esc(r.name) + '</h2>' +
+    '<div class="sub">' + esc(r.set) + (r.number ? ' · ' + esc(r.number) : '') +
+    (r.rarity ? ' · ' + esc(r.rarity) : '') + '</div>' +
+    libBadge('card', r.id, r.variant) +
+    '<img class="detailimg" alt="" src="https://tcgplayer-cdn.tcgplayer.com/product/' + r.id + '_400w.jpg" onerror="this.remove()">' +
+    '<div class="kv"><div><div class="lbl">Market</div><div class="val">' + usd(r.market) + '</div></div>' +
+    '<div><div class="lbl">Printing</div><div class="val small">' + esc(r.variant || 'Normal') + '</div></div></div>' +
+    '<p class="note">One market price per printing (as of ' + esc(cards ? cards.price_date : '') +
+    '); condition/grade pricing is not in the data yet, so value does not adjust for condition.</p>' +
+    (siblings.length > 1 ? '<div class="secttl">Printing</div><div class="vchips">' + siblings.map(chip).join('') + '</div>' : '') +
+    (others.length ? '<div class="secttl">Same card, other printings</div><div class="vchips">' + others.map(ochip).join('') + '</div>' : '') +
+    '<div class="actions">' +
+    '<button class="btn" onclick="addForm(\'card\',' + r.id + ',' + JSON.stringify(r.variant).replace(/"/g,'&quot;') + ',\'collection\')">Add to Collection</button>' +
+    '<button class="btn secondary" onclick="addForm(\'card\',' + r.id + ',' + JSON.stringify(r.variant).replace(/"/g,'&quot;') + ',\'chase\')">Add to Chase</button>' +
+    '<a class="btn secondary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(ebayCardUrl(r)) + '">eBay search</a>' +
+    '<a class="btn secondary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.tcgplayer.com/product/' + r.id + '">TCGplayer</a>' +
+    '</div>');
+}
+function itemFor(kind, id, variant){
+  if (kind === 'card'){
+    const r = cardByKey.get('card:' + id + ':' + variant);
+    return r ? {kind, productId:id, variant, number:r.number, rarity:r.rarity,
+      name:r.name, set:r.set, type:r.variant, lastKnownMarket:r.market || 0, msrp:null, market:r.market} : null;
+  }
+  const p = sealedById.get(id);
+  return p ? {kind, productId:id, variant:'', number:'', rarity:'',
+    name:p.name, set:p.set, type:p.type || '', lastKnownMarket:p.market_price,
+    msrp:p.msrp, market:p.market_price} : null;
+}
+function condGradeFields(e){
+  const cond = CONDITIONS.map(c => '<option' + (e && e.condition===c ? ' selected' : '') + '>' + c + '</option>').join('');
+  const grade = GRADES.map(g => '<option' + (e && e.grade===g ? ' selected' : '') + '>' + g + '</option>').join('');
+  return '<div class="field"><label>Condition</label><select id="f-condition"><option value="">—</option>' + cond + '</select></div>' +
+         '<div class="field"><label>Grade</label><select id="f-grade">' + grade + '</select></div>';
+}
+function addForm(kind, id, variant, dest, preset){
+  const it = itemFor(kind, id, variant);
+  if (!it){ toast('Item not in current catalog.'); return; }
+  const isColl = dest === 'collection';
+  const paidPreset = preset && preset.pricePaidEach != null ? preset.pricePaidEach : '';
+  openSheet(
+    '<button class="close" onclick="closeSheet()">✕</button>' +
+    '<h2>' + (isColl ? 'Add to Collection' : 'Add to Chase') + '</h2>' +
+    '<div class="sub">' + esc(it.name) + ' · ' + esc(it.set) +
+    (kind==='card' ? ' · ' + esc(it.number) + ' · ' + esc(it.variant) : '') + '</div>' +
+    '<div class="kv"><div><div class="lbl">Market</div><div class="val small">' + usd(it.market) + '</div></div>' +
+    (kind==='sealed' ? '<div><div class="lbl">MSRP</div><div class="val small">' +
+      (it.msrp == null ? 'not listed' : usd(it.msrp)) + '</div></div>' : '') + '</div>' +
+    '<form id="add-form">' +
+    (isColl
+      ? '<div class="field"><label>Quantity</label><input id="f-qty" type="number" min="1" step="1" value="' +
+          ((preset && preset.quantity) || 1) + '"></div>' +
+        (kind==='sealed'
+          ? '<div class="field"><label class="check"><input type="checkbox" id="f-atmsrp"' +
+            (it.msrp == null ? ' disabled' : '') + '> Got it at MSRP' +
+            (it.msrp == null ? ' (MSRP not listed)' : ' (' + usd(it.msrp) + ')') + '</label></div>' : '') +
+        '<div class="field"><label>Price paid each (optional)</label>' +
+        '<input id="f-paid" type="number" min="0" step="0.01" inputmode="decimal" value="' + paidPreset + '" placeholder="e.g. 49.99"></div>' +
+        '<div class="field"><label>Date acquired</label><input id="f-date" type="date" value="' + todayIso() + '"></div>'
+      : '<div class="field"><label>Target price (optional)</label>' +
+        '<input id="f-target" type="number" min="0" step="0.01" inputmode="decimal" placeholder="e.g. 40.00"></div>' +
+        '<div class="field"><label>Notes (optional)</label><input id="f-notes" type="text" placeholder=""></div>') +
+    (kind==='card' ? condGradeFields(preset) : '') +
+    '<div class="actions"><button type="submit" class="btn">' + (isColl ? 'Add to Collection' : 'Add to Chase') + '</button>' +
+    '<button type="button" class="btn secondary" onclick="closeSheet()">Cancel</button></div></form>');
+  const atMsrp = $('#f-atmsrp');
+  if (atMsrp) atMsrp.addEventListener('change', () => {
+    const paid = $('#f-paid');
+    if (atMsrp.checked){ paid.value = it.msrp; paid.disabled = true; }
+    else paid.disabled = false;
+  });
+  $('#add-form').addEventListener('submit', ev => {
+    ev.preventDefault();
+    const now = Date.now();
+    const base = {entryId: (kind==='card' ? 'card-' : '') + id + '-' + now,
+      productId:id, kind, variant: it.variant, number: it.number, rarity: it.rarity,
+      condition: kind==='card' ? ($('#f-condition').value || null) : null,
+      grade: kind==='card' ? ($('#f-grade').value || null) : null,
+      name: it.name, set: it.set, type: it.type,
+      lastKnownMarket: it.lastKnownMarket, msrp: it.msrp, addedAtMs: now};
+    if (isColl){
+      const paidRaw = $('#f-paid').value;
+      library.collection.push(Object.assign(base, {
+        quantity: Math.max(1, parseInt($('#f-qty').value, 10) || 1),
+        pricePaidEach: paidRaw === '' ? null : parseFloat(paidRaw),
+        dateAcquired: $('#f-date').value || null}));
+      toast('Added to Collection');
+    } else {
+      const existing = chaseEntry(kind, id, it.variant);
+      if (existing) library.chase = library.chase.filter(e => e !== existing);
+      const tRaw = $('#f-target').value;
+      library.chase.push(Object.assign(base, {
+        targetPrice: tRaw === '' ? null : parseFloat(tRaw),
+        notes: $('#f-notes').value || null}));
+      toast(existing ? 'Chase entry updated' : 'Added to Chase');
+    }
+    saveLibrary(); closeSheet(); renderAll();
+  });
+}
+
+/* ---------- library tabs ---------- */
+let libFilter = {collection:'all', chase:'all'};
+let libSort = {collection:'value', chase:'closest'};
+function entrySub(e){
+  const bits = [e.set];
+  if ((e.kind||'sealed') === 'card'){
+    if (e.number) bits.push(e.number);
+    if (e.variant) bits.push(e.variant);
+    const cg = [e.condition, e.grade].filter(Boolean).join(' · ');
+    if (cg) bits.push(cg);
+  } else if (e.type) bits.push(e.type);
+  if (liveMarket(e) == null && (sealed || cards)) bits.push('no longer in catalog (last known price)');
+  return bits.filter(Boolean).join(' · ');
+}
+function filterChips(which){
+  return '<div class="chips">' + ['all','sealed','cards'].map(f =>
+    '<button class="chip' + (libFilter[which]===f ? ' on' : '') + '" data-libfilter="' + which + ':' + f + '">' +
+    (f==='all' ? 'All' : f==='sealed' ? 'Sealed' : 'Cards') + '</button>').join('') + '</div>';
+}
+function filtered(list, which){
+  const f = libFilter[which];
+  return list.filter(e => f==='all' || (f==='cards' ? (e.kind||'sealed')==='card' : (e.kind||'sealed')==='sealed'));
+}
+function renderCollection(){
+  const items = filtered(library.collection, 'collection');
+  let total = 0, paidKnown = 0, mktPaidKnown = 0, units = 0;
+  for (const e of items){
+    const line = marketOf(e) * (e.quantity||1);
+    total += line; units += e.quantity||1;
+    if (e.pricePaidEach != null){ paidKnown += e.pricePaidEach * (e.quantity||1); mktPaidKnown += line; }
+  }
+  const gain = paidKnown || mktPaidKnown ? mktPaidKnown - paidKnown : null;
+  const sorted = items.slice().sort((a,b) =>
+    libSort.collection === 'name' ? a.name.localeCompare(b.name) :
+    libSort.collection === 'recent' ? (b.addedAtMs||0) - (a.addedAtMs||0) :
+    marketOf(b)*(b.quantity||1) - marketOf(a)*(a.quantity||1));
+  $('#collection-body').innerHTML =
+    '<div class="summary"><div class="lbl">Collection value</div><div class="big">' + usd(total) + '</div>' +
+    '<div class="grid"><div><div class="lbl">Items</div>' + units + ' (' + items.length + ' entries)</div>' +
+    (gain == null ? '' :
+      '<div><div class="lbl">Paid (known)</div>' + usd(paidKnown) + '</div>' +
+      '<div><div class="lbl">Gain / loss</div><span class="' + (gain>=0?'gap-pos':'gap-neg') + '">' +
+      signedUsd(gain) + (paidKnown ? ' (' + signedPct(gain/paidKnown*100) + ')' : '') + '</span></div>') +
+    '</div></div>' +
+    filterChips('collection') +
+    '<div class="controls"><select id="coll-sort" aria-label="Sort collection">' +
+    '<option value="value">Sort: value</option><option value="name">Sort: name</option>' +
+    '<option value="recent">Sort: recent</option></select></div>' +
+    (sorted.length ? '<ul class="rows">' + sorted.map(e => {
+        const m = marketOf(e), line = m * (e.quantity||1);
+        const paid = e.pricePaidEach, gl = paid == null ? null : line - paid*(e.quantity||1);
+        const msrp = msrpOf(e);
+        return '<li><div class="rowmain"><div class="rowname">' + esc(e.name) +
+          ((e.quantity||1) > 1 ? ' ×' + e.quantity : '') + '</div>' +
+          '<div class="rowsub">' + esc(entrySub(e)) + '</div>' +
+          '<div class="rowsub">Market ' + usd(m) + ' each' +
+          ((e.kind||'sealed')==='sealed' ? ' · MSRP ' + (msrp==null ? 'not listed' : usd(msrp)) : '') +
+          (paid == null ? '' : ' · paid ' + usd(paid)) +
+          (gl == null ? '' : ' · <span class="' + (gl>=0?'gap-pos':'gap-neg') + '">' + signedUsd(gl) +
+            (paid ? ' (' + signedPct(gl/(paid*(e.quantity||1))*100) + ')' : '') + '</span>') + '</div>' +
+          '<div class="rowbtns">' +
+          '<button class="btn secondary small" data-edit-coll="' + esc(e.entryId) + '">Edit</button>' +
+          '<button class="btn secondary small" data-ebay="' + esc(e.entryId) + '">eBay</button>' +
+          '<button class="btn danger small" data-remove-coll="' + esc(e.entryId) + '">Remove</button>' +
+          '</div></div>' +
+          '<div class="rowprice"><div class="mkt">' + usd(line) + '</div><div class="msrp">market</div></div></li>';
+      }).join('') + '</ul>'
+    : '<div class="empty"><b>Nothing here yet.</b><br>Find an item in Sealed or Cards and tap “Add to Collection”, ' +
+      'or import a FairBid library export below.</div>') +
+    libraryToolbar();
+  $('#coll-sort').value = libSort.collection;
+  $('#coll-sort').addEventListener('change', e => { libSort.collection = e.target.value; renderCollection(); });
+}
+function renderChase(){
+  const items = filtered(library.chase, 'chase');
+  const dist = e => e.targetPrice == null ? Infinity : marketOf(e) - e.targetPrice;
+  const sorted = items.slice().sort((a,b) =>
+    libSort.chase === 'name' ? a.name.localeCompare(b.name) :
+    libSort.chase === 'value' ? marketOf(b) - marketOf(a) :
+    dist(a) - dist(b));
+  $('#chase-body').innerHTML =
+    filterChips('chase') +
+    '<div class="controls"><select id="chase-sort" aria-label="Sort chase">' +
+    '<option value="closest">Sort: closest to target</option><option value="value">Sort: value</option>' +
+    '<option value="name">Sort: name</option></select></div>' +
+    (sorted.length ? '<ul class="rows">' + sorted.map(e => {
+        const m = marketOf(e), msrp = msrpOf(e);
+        const d = e.targetPrice == null ? null : m - e.targetPrice;
+        return '<li><div class="rowmain"><div class="rowname">★ ' + esc(e.name) + '</div>' +
+          '<div class="rowsub">' + esc(entrySub(e)) + '</div>' +
+          '<div class="rowsub">' +
+          ((e.kind||'sealed')==='sealed' ? 'MSRP ' + (msrp==null ? 'not listed' : usd(msrp)) + ' · ' : '') +
+          (e.targetPrice == null ? 'no target set'
+            : 'target ' + usd(e.targetPrice) + ' · ' +
+              (d <= 0 ? '<span class="gap-pos">at/below target (' + signedUsd(d) + ')</span>'
+                      : signedUsd(d) + ' to go (' + signedPct(e.targetPrice ? d/e.targetPrice*100 : 0) + ')')) +
+          (e.notes ? ' · ' + esc(e.notes) : '') + '</div>' +
+          '<div class="rowbtns">' +
+          '<button class="btn small" data-gotit="' + esc(e.entryId) + '">Got it</button>' +
+          '<button class="btn secondary small" data-edit-chase="' + esc(e.entryId) + '">Edit</button>' +
+          '<button class="btn secondary small" data-ebay="' + esc(e.entryId) + '">eBay</button>' +
+          '<button class="btn danger small" data-remove-chase="' + esc(e.entryId) + '">Remove</button>' +
+          '</div></div>' +
+          '<div class="rowprice"><div class="msrp">MARKET</div><div class="mkt">' + usd(m) + '</div></div></li>';
+      }).join('') + '</ul>'
+    : '<div class="empty"><b>No chase items yet.</b><br>Find an item in Sealed or Cards and tap “Add to Chase” ' +
+      'with a target price — this list shows how far market is from your number.</div>') +
+    libraryToolbar();
+  $('#chase-sort').value = libSort.chase;
+  $('#chase-sort').addEventListener('change', e => { libSort.chase = e.target.value; renderChase(); });
+}
+function libraryToolbar(){
+  return '<div class="toolbar">' +
+    '<button class="btn secondary small" data-export="1">Export library JSON</button>' +
+    '<button class="btn secondary small" data-import="1">Import library JSON</button></div>' +
+    '<p class="note">Export/import uses the same format as the FairBid Android app, so a library can move between them.</p>';
+}
+function renderLibrary(){ renderCollection(); renderChase(); }
+function renderAll(){ renderSealed(); renderCards(); renderLibrary(); }
+
+function editCollection(entryId){
+  const e = library.collection.find(x => x.entryId === entryId);
+  if (!e) return;
+  const kind = e.kind || 'sealed';
+  openSheet(
+    '<button class="close" onclick="closeSheet()">✕</button><h2>Edit collection entry</h2>' +
+    '<div class="sub">' + esc(e.name) + ' · ' + esc(entrySub(e)) + '</div>' +
+    '<div class="kv"><div><div class="lbl">Market</div><div class="val small">' + usd(marketOf(e)) + '</div></div>' +
+    (kind==='sealed' ? '<div><div class="lbl">MSRP</div><div class="val small">' +
+      (msrpOf(e)==null ? 'not listed' : usd(msrpOf(e))) + '</div></div>' : '') + '</div>' +
+    '<form id="edit-form">' +
+    '<div class="field"><label>Quantity</label><input id="f-qty" type="number" min="1" step="1" value="' + (e.quantity||1) + '"></div>' +
+    (kind==='sealed'
+      ? '<div class="field"><label class="check"><input type="checkbox" id="f-atmsrp"' +
+        (msrpOf(e)==null ? ' disabled' : (e.pricePaidEach != null && e.pricePaidEach === msrpOf(e) ? ' checked' : '')) +
+        '> Got it at MSRP' + (msrpOf(e)==null ? ' (MSRP not listed)' : ' (' + usd(msrpOf(e)) + ')') + '</label></div>' : '') +
+    '<div class="field"><label>Price paid each (optional)</label>' +
+    '<input id="f-paid" type="number" min="0" step="0.01" inputmode="decimal" value="' +
+    (e.pricePaidEach == null ? '' : e.pricePaidEach) + '"></div>' +
+    '<div class="field"><label>Date acquired</label><input id="f-date" type="date" value="' + esc(e.dateAcquired || '') + '"></div>' +
+    (kind==='card' ? condGradeFields(e) : '') +
+    '<div class="actions"><button type="submit" class="btn">Save</button>' +
+    '<button type="button" class="btn secondary" onclick="closeSheet()">Cancel</button></div></form>');
+  const atMsrp = $('#f-atmsrp');
+  if (atMsrp){
+    const paid = $('#f-paid');
+    if (atMsrp.checked) paid.disabled = true;
+    atMsrp.addEventListener('change', () => {
+      if (atMsrp.checked){ paid.value = msrpOf(e); paid.disabled = true; } else paid.disabled = false;
+    });
+  }
+  $('#edit-form').addEventListener('submit', ev => {
+    ev.preventDefault();
+    e.quantity = Math.max(1, parseInt($('#f-qty').value, 10) || 1);
+    e.pricePaidEach = $('#f-paid').value === '' ? null : parseFloat($('#f-paid').value);
+    e.dateAcquired = $('#f-date').value || null;
+    if (kind==='card'){ e.condition = $('#f-condition').value || null; e.grade = $('#f-grade').value || null; }
+    e.lastKnownMarket = marketOf(e); if (kind==='sealed') e.msrp = msrpOf(e);
+    saveLibrary(); closeSheet(); renderAll(); toast('Saved');
+  });
+}
+function editChase(entryId){
+  const e = library.chase.find(x => x.entryId === entryId);
+  if (!e) return;
+  const kind = e.kind || 'sealed';
+  openSheet(
+    '<button class="close" onclick="closeSheet()">✕</button><h2>Edit chase item</h2>' +
+    '<div class="sub">' + esc(e.name) + ' · ' + esc(entrySub(e)) + '</div>' +
+    '<div class="kv"><div><div class="lbl">Market</div><div class="val small">' + usd(marketOf(e)) + '</div></div>' +
+    (kind==='sealed' ? '<div><div class="lbl">MSRP</div><div class="val small">' +
+      (msrpOf(e)==null ? 'not listed' : usd(msrpOf(e))) + '</div></div>' : '') + '</div>' +
+    '<form id="edit-form">' +
+    '<div class="field"><label>Target price (optional)</label>' +
+    '<input id="f-target" type="number" min="0" step="0.01" inputmode="decimal" value="' +
+    (e.targetPrice == null ? '' : e.targetPrice) + '"></div>' +
+    '<div class="field"><label>Notes (optional)</label><input id="f-notes" type="text" value="' + esc(e.notes || '') + '"></div>' +
+    (kind==='card' ? condGradeFields(e) : '') +
+    '<div class="actions"><button type="submit" class="btn">Save</button>' +
+    '<button type="button" class="btn secondary" onclick="closeSheet()">Cancel</button></div></form>');
+  $('#edit-form').addEventListener('submit', ev => {
+    ev.preventDefault();
+    e.targetPrice = $('#f-target').value === '' ? null : parseFloat($('#f-target').value);
+    e.notes = $('#f-notes').value || null;
+    if (kind==='card'){ e.condition = $('#f-condition').value || null; e.grade = $('#f-grade').value || null; }
+    e.lastKnownMarket = marketOf(e); if (kind==='sealed') e.msrp = msrpOf(e);
+    saveLibrary(); closeSheet(); renderAll(); toast('Saved');
+  });
+}
+function gotIt(entryId){
+  const e = library.chase.find(x => x.entryId === entryId);
+  if (!e) return;
+  const kind = e.kind || 'sealed';
+  const it = itemFor(kind, e.productId, e.variant || '');
+  if (!it){ toast('Item no longer in catalog — edit it from the chase list instead.'); return; }
+  library.chase = library.chase.filter(x => x !== e);
+  saveLibrary();
+  addForm(kind, e.productId, e.variant || '', 'collection',
+    {quantity:1, pricePaidEach: Math.round(marketOf(e)*100)/100, condition:e.condition, grade:e.grade});
+  toast('Moved off chase — confirm what you paid');
+}
+function exportLibrary(){
+  const text = JSON.stringify({schemaVersion:2, collection:library.collection, chase:library.chase}, null, 1);
+  openSheet('<button class="close" onclick="closeSheet()">✕</button><h2>Export library</h2>' +
+    '<p class="note">Same format as the FairBid Android app. Download the file or copy the text.</p>' +
+    '<form><div class="field"><textarea id="export-text" readonly>' + esc(text) + '</textarea></div></form>' +
+    '<div class="actions"><button class="btn" id="export-download">Download JSON</button>' +
+    '<button class="btn secondary" id="export-copy">Copy</button></div>');
+  $('#export-download').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], {type:'application/json'}));
+    a.download = 'fairbid-library.json'; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  });
+  $('#export-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(text); toast('Copied'); }
+    catch(e){ $('#export-text').select(); document.execCommand('copy'); toast('Copied'); }
+  });
+}
+function importLibrary(){
+  openSheet('<button class="close" onclick="closeSheet()">✕</button><h2>Import library</h2>' +
+    '<p class="note">Paste a FairBid library export (Android app or web). This <b>replaces</b> the ' +
+    'collection and chase list stored in this browser.</p>' +
+    '<form id="import-form"><div class="field"><textarea id="import-text" placeholder="Paste JSON here"></textarea></div>' +
+    '<div class="field"><label>…or choose a file</label><input id="import-file" type="file" accept=".json,application/json"></div>' +
+    '<p class="err" id="import-err"></p>' +
+    '<div class="actions"><button type="submit" class="btn">Import (replaces current)</button>' +
+    '<button type="button" class="btn secondary" onclick="closeSheet()">Cancel</button></div></form>');
+  $('#import-file').addEventListener('change', async e => {
+    const f = e.target.files[0];
+    if (f) $('#import-text').value = await f.text();
+  });
+  $('#import-form').addEventListener('submit', ev => {
+    ev.preventDefault();
+    try {
+      const d = JSON.parse($('#import-text').value);
+      if (!d || !Array.isArray(d.collection) || !Array.isArray(d.chase))
+        throw new Error('That does not look like a FairBid library export.');
+      library = {schemaVersion:2, collection:d.collection, chase:d.chase};
+      saveLibrary(); closeSheet(); renderAll();
+      toast('Imported ' + d.collection.length + ' collection + ' + d.chase.length + ' chase entries');
+    } catch(err){ $('#import-err').textContent = err.message; }
+  });
+}
+
+/* ---------- events + init ---------- */
+document.querySelectorAll('#bottomnav button').forEach(b => b.addEventListener('click', () => {
+  document.querySelectorAll('#bottomnav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + b.dataset.tab));
+  window.scrollTo(0, 0);
+}));
+let debounce = null;
+const debounced = fn => () => { clearTimeout(debounce); debounce = setTimeout(fn, 120); };
+$('#sealed-q').addEventListener('input', debounced(renderSealed));
+['sealed-era','sealed-type','sealed-sort','sealed-msrp'].forEach(id =>
+  $('#' + id).addEventListener('change', renderSealed));
+$('#cards-q').addEventListener('input', debounced(renderCards));
+['cards-set','cards-rarity','cards-sort'].forEach(id =>
+  $('#' + id).addEventListener('change', renderCards));
+document.addEventListener('click', e => {
+  const liS = e.target.closest('[data-sealed]');
+  if (liS){ const p = sealedById.get(Number(liS.dataset.sealed)); if (p) sealedDetail(p); return; }
+  const liC = e.target.closest('[data-card]');
+  if (liC){ const r = cardByKey.get(liC.dataset.card); if (r) cardDetail(r); return; }
+  const lf = e.target.closest('[data-libfilter]');
+  if (lf){ const [which, f] = lf.dataset.libfilter.split(':'); libFilter[which] = f; renderLibrary(); return; }
+  const btn = e.target.closest('button'); if (!btn) return;
+  const d = btn.dataset;
+  if (d.editColl) editCollection(d.editColl);
+  else if (d.editChase) editChase(d.editChase);
+  else if (d.gotit) gotIt(d.gotit);
+  else if (d.removeColl){
+    const e2 = library.collection.find(x => x.entryId === d.removeColl);
+    if (e2 && confirm('Remove "' + e2.name + '" from your collection?')){
+      library.collection = library.collection.filter(x => x !== e2);
+      saveLibrary(); renderAll(); toast('Removed');
+    }
+  } else if (d.removeChase){
+    const e2 = library.chase.find(x => x.entryId === d.removeChase);
+    if (e2 && confirm('Remove "' + e2.name + '" from your chase list?')){
+      library.chase = library.chase.filter(x => x !== e2);
+      saveLibrary(); renderAll(); toast('Removed');
+    }
+  } else if (d.ebay){
+    const e2 = library.collection.find(x => x.entryId === d.ebay) ||
+               library.chase.find(x => x.entryId === d.ebay);
+    if (e2) window.open((e2.kind||'sealed') === 'card'
+      ? ebayCardUrl({name:e2.name, number:e2.number, set:e2.set}, e2.grade)
+      : ebaySealedUrl(e2.name), '_blank', 'noopener');
+  }
+  else if (d.export) exportLibrary();
+  else if (d.import) importLibrary();
+});
+(async function init(){
+  renderLibrary(); updateHeader();
+  const jobs = [
+    loadCatalog('sealed', fetchSealed, applySealed).catch(err => {
+      $('#sealed-list').innerHTML = '<div class="empty"><b>Could not load sealed prices.</b><br>' +
+        esc(err.message) + '<br>Check your connection and reload.</div>';
+    }),
+    loadCatalog('cards', fetchCards, applyCards).catch(err => {
+      $('#cards-list').innerHTML = '<div class="empty"><b>Could not load card prices.</b><br>' +
+        esc(err.message) + '<br>Check your connection and reload.</div>';
+      $('#cards-count').textContent = '';
+    })
+  ];
+  await Promise.all(jobs);
+  updateHeader(); renderAll();
+})();
+</script>
+</body>
+</html>
