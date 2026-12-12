@@ -30,9 +30,15 @@ Output (compact columnar JSON, gzipped twin for the app/repo):
     "sets":     [[groupId, name, abbreviation, publishedOn], ...],
     "rarities": ["Common", ...],
     "variants": ["Normal", "Holofoil", ...],
+    "attacks":  ["Shred|Rampaging Thunder", ...],  # interned combos
     "cards":    [[id, name, setIdx, number, rarityIdx, variantIdx,
-                  marketCentsOrNull], ...]   # sorted market desc
+                  marketCentsOrNull, hpOrNull, attackComboIdx], ...]
   }
+Columns 7-8 (v1.4.2): HP + attack/ability names from extendedData
+(present on ~81% of card products; null/-1 when TCGCSV lacks them).
+Overlay raw-front matching corroborates name reads with the HP and
+attack text printed on the card. Appended columns only, so older
+parsers (Dart/web index access) ignore them safely.
 Card image URL is derivable from id (TCGplayer CDN), not stored:
   https://tcgplayer-cdn.tcgplayer.com/product/{id}_200w.jpg
 
@@ -101,6 +107,30 @@ def clean_card_name(name, number):
     return name.strip()
 
 
+def attack_names(ext):
+    """Attack/ability names from extendedData, e.g.
+    '[CCC] Shred (70)<br> This attack...' -> 'Shred'. Ability names
+    come from CardText ('Ability — Toxic Powder'). Names only --
+    the overlay OCR reads the printed attack name, not its text."""
+    names = []
+    for key in ("Attack 1", "Attack 2", "Attack 3", "Attack 4"):
+        raw = ext.get(key) or ""
+        raw = re.sub(r"^\s*\[[^\]]*\]\s*", "", raw)
+        raw = raw.split("<")[0]
+        raw = re.sub(r"\(\d+x?\+?\)\s*$", "", raw).strip()
+        raw = re.sub(r"\s+", " ", raw)
+        if raw and len(raw) <= 40 and len(raw.split()) <= 5 \
+                and raw not in names:
+            names.append(raw)
+    text = ext.get("CardText") or ""
+    for m in re.finditer(r"Ability\s*[—-]\s*([^<\r\n]+)", text):
+        name = re.sub(r"\s+", " ", m.group(1)).strip()
+        if name and len(name) <= 40 and len(name.split()) <= 5 \
+                and name not in names:
+            names.append(name)
+    return names
+
+
 def build(price_date, groups, products_by_group, prices_by_group):
     sets = []
     set_index = {}
@@ -108,6 +138,8 @@ def build(price_date, groups, products_by_group, prices_by_group):
     rarity_index = {}
     variants = []
     variant_index = {}
+    attacks = []
+    attack_index = {}
     cards = []
     product_ids = set()
 
@@ -127,7 +159,13 @@ def build(price_date, groups, products_by_group, prices_by_group):
             number = ext.get("Number")
             if not number:
                 continue
-            card_products[p["productId"]] = (p, number, ext.get("Rarity"))
+            hp_raw = str(ext.get("HP") or "").strip()
+            hp = int(hp_raw) if hp_raw.isdigit() else None
+            combo = "|".join(attack_names(ext))
+            card_products[p["productId"]] = (
+                p, number, ext.get("Rarity"), hp,
+                intern(attacks, attack_index, combo) if combo else -1,
+            )
         if not card_products:
             continue
         sidx = intern(
@@ -148,7 +186,7 @@ def build(price_date, groups, products_by_group, prices_by_group):
             pid = entry.get("productId")
             if pid not in card_products:
                 continue
-            p, number, rarity = card_products[pid]
+            p, number, rarity, hp, atk_idx = card_products[pid]
             market = entry.get("marketPrice")
             cards.append([
                 pid,
@@ -158,12 +196,13 @@ def build(price_date, groups, products_by_group, prices_by_group):
                 intern(rarities, rarity_index, rarity or ""),
                 intern(variants, variant_index, entry.get("subTypeName") or "Normal"),
                 None if market is None else round(market * 100),
+                hp, atk_idx,
             ])
             priced.add(pid)
             product_ids.add(pid)
         # Cards with no price row at all still belong in the catalog
         # (searchable, honest "no price"), as a Normal-variant row.
-        for pid, (p, number, rarity) in card_products.items():
+        for pid, (p, number, rarity, hp, atk_idx) in card_products.items():
             if pid in priced:
                 continue
             cards.append([
@@ -173,7 +212,7 @@ def build(price_date, groups, products_by_group, prices_by_group):
                 number,
                 intern(rarities, rarity_index, rarity or ""),
                 intern(variants, variant_index, "Normal"),
-                None,
+                None, hp, atk_idx,
             ])
             product_ids.add(pid)
 
@@ -187,6 +226,7 @@ def build(price_date, groups, products_by_group, prices_by_group):
         "sets": sets,
         "rarities": rarities,
         "variants": variants,
+        "attacks": attacks,
         "cards": cards,
     }
 
