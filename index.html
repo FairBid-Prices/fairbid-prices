@@ -214,6 +214,10 @@ form .check input{width:20px; height:20px; min-height:0;}
   <section class="tab" id="tab-chase">
     <div id="chase-body"></div>
   </section>
+
+  <section class="tab" id="tab-pending">
+    <div id="pending-body"></div>
+  </section>
 </main>
 <footer id="footer"></footer>
 
@@ -222,6 +226,7 @@ form .check input{width:20px; height:20px; min-height:0;}
   <button data-tab="cards"><span class="ico">🂡</span>Cards</button>
   <button data-tab="collection"><span class="ico">★</span>Collection</button>
   <button data-tab="chase"><span class="ico">◎</span>Chase</button>
+  <button data-tab="pending"><span class="ico">🏆</span>Pending</button>
 </nav>
 
 <div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
@@ -298,16 +303,18 @@ let library = loadLibrary();
 function loadLibrary(){
   try {
     const raw = localStorage.getItem(LIB_KEY);
-    if (!raw) return {schemaVersion:2, collection:[], chase:[]};
+    if (!raw) return {schemaVersion:2, collection:[], chase:[], pending:[]};
     const d = JSON.parse(raw);
     if (!d || !Array.isArray(d.collection) || !Array.isArray(d.chase))
-      return {schemaVersion:2, collection:[], chase:[]};
-    return {schemaVersion:2, collection:d.collection, chase:d.chase};
-  } catch(e){ return {schemaVersion:2, collection:[], chase:[]}; }
+      return {schemaVersion:2, collection:[], chase:[], pending:[]};
+    return {schemaVersion:2, collection:d.collection, chase:d.chase,
+            pending:Array.isArray(d.pending) ? d.pending : []};
+  } catch(e){ return {schemaVersion:2, collection:[], chase:[], pending:[]}; }
 }
 function saveLibrary(){
   try { localStorage.setItem(LIB_KEY, JSON.stringify(
-    {schemaVersion:2, collection:library.collection, chase:library.chase})); }
+    {schemaVersion:2, collection:library.collection, chase:library.chase,
+     pending:library.pending || []})); }
   catch(e){ toast('Could not save — browser storage is full or blocked.'); }
 }
 const libKey = e => (e.kind || 'sealed') + ':' + e.productId + ':' + (e.variant || '');
@@ -1231,7 +1238,42 @@ function libraryToolbar(){
     '<button class="btn secondary small" data-import="1">Import library JSON</button></div>' +
     '<p class="note">Export/import uses the same format as the FairBid Android app, so a library can move between them.</p>';
 }
-function renderLibrary(){ renderCollection(); renderChase(); }
+function renderPending(){
+  const items = (library.pending || []).slice()
+    .sort((a,b) => (b.wonAtMs||b.addedAtMs||0) - (a.wonAtMs||a.addedAtMs||0));
+  const totalPaid = items.reduce((s,e) => s + (e.amountPaid || 0), 0);
+  $('#pending-body').innerHTML =
+    (items.length
+      ? '<div class="summary"><div class="lbl">Pending wins</div><div class="big">' +
+        items.length + ' · ' + usd(totalPaid) + ' paid</div>' +
+        '<div class="grid"><div>Captured by the Android overlay from the “You won” banner. ' +
+        'Check the amount — OCR can misread — then add to collection. Pending stays on this device; it does not sync.</div></div></div>' +
+        '<ul class="rows">' + items.map(e => {
+          const unmatched = (e.kind||'') === 'unmatched' || !e.productId;
+          const m = unmatched ? null : marketOf(e), msrp = unmatched ? null : msrpOf(e);
+          const won = new Date(e.wonAtMs || e.addedAtMs || 0);
+          return '<li><div class="rowmain"><div class="rowname">' + esc(e.name) +
+            (e.number ? ' (' + esc(e.number) + ')' : '') + '</div>' +
+            '<div class="rowsub">' + esc(unmatched ? (e.bannerText || 'Item not identified by the overlay') : entrySub(e)) + '</div>' +
+            '<div class="rowsub">' +
+            (e.amountPaid == null ? 'Paid: amount not read — tap Edit amount'
+              : 'Paid ' + usd(e.amountPaid)) +
+            (m == null ? '' : ' · Market ' + usd(m)) +
+            (msrp == null ? '' : ' · MSRP ' + usd(msrp)) +
+            ' · Won ' + won.toLocaleDateString() + '</div>' +
+            '<div class="rowbtns">' +
+            '<button class="btn small" data-pending-add="' + esc(e.entryId) + '">Add to collection</button>' +
+            '<button class="btn secondary small" data-pending-edit="' + esc(e.entryId) + '">Edit amount</button>' +
+            '<button class="btn danger small" data-pending-dismiss="' + esc(e.entryId) + '">Dismiss</button>' +
+            '</div></div>' +
+            '<div class="rowprice"><div class="msrp">PAID</div><div class="mkt">' +
+            (e.amountPaid == null ? '—' : usd(e.amountPaid)) + '</div></div></li>';
+        }).join('') + '</ul>'
+      : '<div class="empty"><b>No pending wins.</b><br>When the Android overlay sees a “You won” banner, ' +
+        'the item and winning bid land here (via export/import) for you to confirm into your collection.</div>') +
+    libraryToolbar();
+}
+function renderLibrary(){ renderCollection(); renderChase(); renderPending(); }
 function renderAll(){ renderSealed(); renderCards(); renderLibrary(); }
 
 function editCollection(entryId){
@@ -1316,7 +1358,7 @@ function gotIt(entryId){
   toast('Moved off chase — confirm what you paid');
 }
 function exportLibrary(){
-  const text = JSON.stringify({schemaVersion:2, collection:library.collection, chase:library.chase}, null, 1);
+  const text = JSON.stringify({schemaVersion:2, collection:library.collection, chase:library.chase, pending:library.pending || []}, null, 1);
   openSheet('<button class="close" onclick="closeSheet()">✕</button><h2>Export library</h2>' +
     '<p class="note">Same format as the FairBid Android app. Download the file or copy the text.</p>' +
     '<form><div class="field"><textarea id="export-text" readonly>' + esc(text) + '</textarea></div></form>' +
@@ -1356,12 +1398,14 @@ function importLibrary(){
       for (const list of ['collection','chase'])
         for (const old of library[list])
           if (!importedIds.has(old.entryId)) queueDelete(old, list);
-      library = {schemaVersion:2, collection:d.collection, chase:d.chase};
+      library = {schemaVersion:2, collection:d.collection, chase:d.chase,
+                 pending:Array.isArray(d.pending) ? d.pending : []};
       ensureEntryMeta();
       for (const list of ['collection','chase'])
         for (const e2 of library[list]) touchEntry(e2, list);
       saveLibrary(); closeSheet(); renderAll();
-      toast('Imported ' + d.collection.length + ' collection + ' + d.chase.length + ' chase entries');
+      toast('Imported ' + d.collection.length + ' collection + ' + d.chase.length + ' chase' +
+            (library.pending.length ? ' + ' + library.pending.length + ' pending' : '') + ' entries');
     } catch(err){ $('#import-err').textContent = err.message; }
   });
 }
@@ -1412,6 +1456,43 @@ document.addEventListener('click', e => {
     if (e2) window.open((e2.kind||'sealed') === 'card'
       ? ebayCardUrl({name:e2.name, number:e2.number, set:e2.set}, e2.grade)
       : ebaySealedUrl(e2.name), '_blank', 'noopener');
+  }
+  else if (d.pendingAdd){
+    const e2 = (library.pending||[]).find(x => x.entryId === d.pendingAdd);
+    if (e2){
+      library.pending = library.pending.filter(x => x !== e2);
+      const now = Date.now();
+      const entry = {entryId:'pending-' + e2.entryId + '-' + now,
+        productId:e2.productId || 0,
+        kind:(e2.kind === 'unmatched' || !e2.productId) ? 'sealed' : (e2.kind || 'sealed'),
+        variant:e2.variant || '', number:e2.number || '', rarity:e2.rarity || '',
+        condition:e2.condition || null, grade:e2.grade || null,
+        name:e2.name, set:e2.set || '', type:e2.type || '',
+        lastKnownMarket:e2.lastKnownMarket || 0, msrp:e2.msrp != null ? e2.msrp : null,
+        quantity:1, pricePaidEach:e2.amountPaid != null ? e2.amountPaid : null,
+        dateAcquired:new Date(e2.wonAtMs || e2.addedAtMs || now).toISOString().slice(0,10),
+        addedAtMs:now, updatedAtMs:now};
+      library.collection.push(entry);
+      touchEntry(entry, 'collection');
+      saveLibrary(); renderAll(); toast('Added to collection');
+    }
+  } else if (d.pendingEdit){
+    const e2 = (library.pending||[]).find(x => x.entryId === d.pendingEdit);
+    if (e2){
+      const v = prompt('Amount paid (winning bid):',
+        e2.amountPaid == null ? '' : e2.amountPaid.toFixed(2));
+      const amt = v == null ? NaN : parseFloat(v.replace(/[$,]/g, ''));
+      if (!isNaN(amt) && amt > 0){
+        e2.amountPaid = amt; e2.updatedAtMs = Date.now();
+        saveLibrary(); renderPending(); toast('Amount updated');
+      }
+    }
+  } else if (d.pendingDismiss){
+    const e2 = (library.pending||[]).find(x => x.entryId === d.pendingDismiss);
+    if (e2 && confirm('Dismiss pending win "' + e2.name + '"? This does not add it to your collection.')){
+      library.pending = library.pending.filter(x => x !== e2);
+      saveLibrary(); renderAll(); toast('Dismissed');
+    }
   }
   else if (d.export) exportLibrary();
   else if (d.import) importLibrary();
