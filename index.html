@@ -373,12 +373,20 @@ function ensureEntryMeta(){
   return changed;
 }
 function queueOutbox(op, entry, listType){
-  const item = {entryId: entry.entryId, op, listType, kind: entry.kind || 'sealed',
-    payload: JSON.parse(JSON.stringify(entry)), updatedAtMs: entry.updatedAtMs,
+  const kind = entry.kind === 'card' ? 'card' : 'sealed';
+  const payload = JSON.parse(JSON.stringify(entry));
+  payload.kind = kind;
+  const item = {entryId: entry.entryId, op: op === 'delete' ? 'delete' : 'upsert',
+    listType: listType === 'chase' ? 'chase' : 'collection', kind,
+    payload, updatedAtMs: entry.updatedAtMs || Date.now(),
     userId: session ? session.user.id : null};
-  const i = outbox.findIndex(o => o.entryId === item.entryId &&
-    (o.userId === item.userId || o.userId == null || item.userId == null));
-  if (i >= 0) outbox[i] = item; else outbox.push(item);
+  payload.updatedAtMs = item.updatedAtMs;
+  const same = o => o.entryId === item.entryId &&
+    (o.userId === item.userId || o.userId == null || item.userId == null);
+  const newest = outbox.filter(same)
+    .sort((a,b) => b.updatedAtMs - a.updatedAtMs)[0];
+  outbox = outbox.filter(o => !same(o));
+  outbox.push(newest && newest.updatedAtMs > item.updatedAtMs ? newest : item);
   storeJson(OUTBOX_KEY, outbox);
   updateAccountBtn();
 }
@@ -521,7 +529,14 @@ async function restFetch(path, opts){
   const r = await fetch(SUPABASE_URL + path, Object.assign({}, opts, {
     headers: Object.assign({apikey: SUPABASE_KEY, Authorization: 'Bearer ' + s.access_token},
       (opts && opts.headers) || {})}));
-  if (!r.ok) throw new Error('Sync failed (HTTP ' + r.status + ')');
+  if (!r.ok){
+    let detail = '';
+    try { const e = await r.clone().json();
+      detail = [e.code, e.message, e.details, e.hint].filter(Boolean).join(' — ');
+    } catch(_){ try { detail = (await r.text()).trim().slice(0,160); } catch(_){} }
+    throw new Error('Sync failed (HTTP ' + r.status + ')' +
+      (detail ? ': ' + detail.slice(0,220) : ''));
+  }
   return r;
 }
 function findLocal(entryId){
@@ -602,25 +617,52 @@ async function syncNow(reason){
           if (!remoteIds.has(e.entryId) && !outbox.find(o => o.entryId === e.entryId))
             queueOutbox('upsert', e, list);
     }
-    const mine = outbox.filter(o => o.userId == null || o.userId === s.user.id);
+    // Dedupe by entry_id (newest wins): duplicate rows in one upsert
+    // batch are a hard Postgres 400.
+    const byEntry = new Map();
+    for (const o of outbox.filter(o => o.userId == null || o.userId === s.user.id)){
+      if (!o.entryId) continue;
+      const prev = byEntry.get(o.entryId);
+      if (!prev || o.updatedAtMs > prev.updatedAtMs ||
+          (o.updatedAtMs === prev.updatedAtMs && o.op === 'delete'))
+        byEntry.set(o.entryId, o);
+    }
+    const mine = [...byEntry.values()];
     if (mine.length){
-      const body = mine.map(o => ({
-        user_id: s.user.id, entry_id: o.entryId, list_type: o.listType, kind: o.kind,
-        library_key: libKey(o.payload), payload: o.payload,
-        updated_at: new Date(o.updatedAtMs).toISOString(),
-        deleted_at: o.op === 'delete' ? new Date(o.updatedAtMs).toISOString() : null}));
-      await restFetch('/rest/v1/library_entries?on_conflict=user_id,entry_id', {
+      const rowFor = o => {
+        const kind = o.payload && o.payload.kind === 'card' ? 'card' : 'sealed';
+        const payload = Object.assign({}, o.payload,
+          {kind, entryId: o.entryId, updatedAtMs: o.updatedAtMs});
+        return {user_id: s.user.id, entry_id: o.entryId,
+          list_type: o.listType === 'chase' ? 'chase' : 'collection', kind,
+          library_key: libKey(payload), payload,
+          updated_at: new Date(o.updatedAtMs).toISOString(),
+          deleted_at: o.op === 'delete' ? new Date(o.updatedAtMs).toISOString() : null};
+      };
+      const pushRows = items => restFetch(
+        '/rest/v1/library_entries?on_conflict=user_id,entry_id', {
         method:'POST',
         headers:{'Content-Type':'application/json',
           Prefer:'resolution=merge-duplicates,return=minimal'},
-        body: JSON.stringify(body)});
-      const pushed = new Set(mine.map(o => o.entryId + ':' + o.updatedAtMs));
-      outbox = outbox.filter(o => !pushed.has(o.entryId + ':' + o.updatedAtMs));
+        body: JSON.stringify(items.map(rowFor))});
+      const pushedItems = []; let pushError = null;
+      try { await pushRows(mine); pushedItems.push(...mine); }
+      catch(e){
+        for (const o of mine){
+          try { await pushRows([o]); pushedItems.push(o); }
+          catch(e2){ if (!pushError) pushError = o.entryId + ': ' + e2.message; }
+        }
+      }
+      const pushedIds = new Set(pushedItems.map(o => o.entryId));
+      outbox = outbox.filter(o => !(pushedIds.has(o.entryId) &&
+        (o.userId == null || o.userId === s.user.id) &&
+        o.updatedAtMs <= byEntry.get(o.entryId).updatedAtMs));
       storeJson(OUTBOX_KEY, outbox);
-      for (const o of mine){
+      for (const o of pushedItems){
         const iso = new Date(o.updatedAtMs).toISOString();
         if (!cursor || iso > cursor) cursor = iso;
       }
+      if (pushError) throw new Error('Some entries could not sync — ' + pushError);
     }
     syncMeta = {userId: s.user.id, cursor, lastSyncAt: Date.now()};
     storeJson(SYNC_META_KEY, syncMeta);
