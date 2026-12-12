@@ -1096,15 +1096,50 @@ function filtered(list, which){
   const f = libFilter[which];
   return list.filter(e => f==='all' || (f==='cards' ? (e.kind||'sealed')==='card' : (e.kind||'sealed')==='sealed'));
 }
+function normalizeSetKey(set){
+  let out = String(set||'').toLowerCase().trim();
+  const colon = out.indexOf(':');
+  if (colon > 0 && colon <= 6) out = out.slice(colon+1).trim();
+  out = out.replace(/^(sm|xy|bw|swsh\d*|sv\d*|me\d*|ex|hgss|dp)\s*-\s*/, '');
+  return out.replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
+}
+/* Assumed card cost (Paul Dec 12 2026): set booster-pack MSRP,
+   else that pack's market price, else none. */
+function packCostBySet(){
+  const best = new Map();
+  for (const p of (sealed ? sealed.products : [])){
+    if (p.type !== 'Booster pack') continue;
+    const key = normalizeSetKey(p.set);
+    if (!key) continue;
+    const cur = best.get(key);
+    const sleeved = n => /sleeved/i.test(n);
+    if (!cur || (sleeved(cur.name) && !sleeved(p.name)) ||
+        (cur.msrp == null && p.msrp != null && sleeved(p.name) === sleeved(cur.name)))
+      best.set(key, p);
+  }
+  const out = new Map();
+  for (const [k,p] of best)
+    out.set(k, p.msrp != null ? {amount:p.msrp, label:'assumed pack MSRP'}
+                              : {amount:p.market_price, label:'assumed pack market'});
+  return out;
+}
+function assumedCostOf(e, packCost){
+  if ((e.kind||'sealed') !== 'card' || e.pricePaidEach != null) return null;
+  return packCost.get(normalizeSetKey(e.set)) || null;
+}
 function renderCollection(){
   const items = filtered(library.collection, 'collection');
-  let total = 0, paidKnown = 0, mktPaidKnown = 0, units = 0;
+  const packCost = packCostBySet();
+  let total = 0, paidKnown = 0, assumedKnown = 0, mktPaidKnown = 0, units = 0;
   for (const e of items){
     const line = marketOf(e) * (e.quantity||1);
     total += line; units += e.quantity||1;
     if (e.pricePaidEach != null){ paidKnown += e.pricePaidEach * (e.quantity||1); mktPaidKnown += line; }
+    else { const a = assumedCostOf(e, packCost);
+      if (a){ assumedKnown += a.amount * (e.quantity||1); mktPaidKnown += line; } }
   }
-  const gain = paidKnown || mktPaidKnown ? mktPaidKnown - paidKnown : null;
+  const costKnown = paidKnown + assumedKnown;
+  const gain = costKnown || mktPaidKnown ? mktPaidKnown - costKnown : null;
   const sorted = items.slice().sort((a,b) =>
     libSort.collection === 'name' ? a.name.localeCompare(b.name) :
     libSort.collection === 'recent' ? (b.addedAtMs||0) - (a.addedAtMs||0) :
@@ -1113,9 +1148,10 @@ function renderCollection(){
     '<div class="summary"><div class="lbl">Collection value</div><div class="big">' + usd(total) + '</div>' +
     '<div class="grid"><div><div class="lbl">Items</div>' + units + ' (' + items.length + ' entries)</div>' +
     (gain == null ? '' :
-      '<div><div class="lbl">Paid (known)</div>' + usd(paidKnown) + '</div>' +
+      (paidKnown ? '<div><div class="lbl">Paid</div>' + usd(paidKnown) + '</div>' : '') +
+      (assumedKnown ? '<div><div class="lbl">Assumed pack cost</div>' + usd(assumedKnown) + '</div>' : '') +
       '<div><div class="lbl">Gain / loss</div><span class="' + (gain>=0?'gap-pos':'gap-neg') + '">' +
-      signedUsd(gain) + (paidKnown ? ' (' + signedPct(gain/paidKnown*100) + ')' : '') + '</span></div>') +
+      signedUsd(gain) + (costKnown ? ' (' + signedPct(gain/costKnown*100) + ')' : '') + '</span></div>') +
     '</div></div>' +
     filterChips('collection') +
     '<div class="controls"><select id="coll-sort" aria-label="Sort collection">' +
@@ -1123,16 +1159,21 @@ function renderCollection(){
     '<option value="recent">Sort: recent</option></select></div>' +
     (sorted.length ? '<ul class="rows">' + sorted.map(e => {
         const m = marketOf(e), line = m * (e.quantity||1);
-        const paid = e.pricePaidEach, gl = paid == null ? null : line - paid*(e.quantity||1);
+        const paid = e.pricePaidEach;
+        const assumed = assumedCostOf(e, packCost);
+        const costEach = paid != null ? paid : (assumed ? assumed.amount : null);
+        const gl = costEach == null ? null : line - costEach*(e.quantity||1);
         const msrp = msrpOf(e);
         return '<li><div class="rowmain"><div class="rowname">' + esc(e.name) +
           ((e.quantity||1) > 1 ? ' ×' + e.quantity : '') + '</div>' +
           '<div class="rowsub">' + esc(entrySub(e)) + '</div>' +
           '<div class="rowsub">Market ' + usd(m) + ' each' +
           ((e.kind||'sealed')==='sealed' ? ' · MSRP ' + (msrp==null ? 'not listed' : usd(msrp)) : '') +
-          (paid == null ? '' : ' · paid ' + usd(paid)) +
+          (paid != null ? ' · paid ' + usd(paid)
+            : assumed ? ' · ' + assumed.label + ' ' + usd(assumed.amount)
+            : (e.kind||'sealed')==='card' ? ' · no pack price — cost unknown' : '') +
           (gl == null ? '' : ' · <span class="' + (gl>=0?'gap-pos':'gap-neg') + '">' + signedUsd(gl) +
-            (paid ? ' (' + signedPct(gl/(paid*(e.quantity||1))*100) + ')' : '') + '</span>') + '</div>' +
+            (costEach ? ' (' + signedPct(gl/(costEach*(e.quantity||1))*100) + ')' : '') + '</span>') + '</div>' +
           '<div class="rowbtns">' +
           '<button class="btn secondary small" data-edit-coll="' + esc(e.entryId) + '">Edit</button>' +
           '<button class="btn secondary small" data-ebay="' + esc(e.entryId) + '">eBay</button>' +
