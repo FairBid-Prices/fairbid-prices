@@ -327,7 +327,7 @@ function chaseEntry(kind, id, variant){
   return library.chase.find(e => (e.kind||'sealed')===kind && e.productId===id && (e.variant||'')===(variant||'')) || null;
 }
 function liveMarket(e){
-  if ((e.kind||'sealed') === 'card'){
+  if ((e.kind||'sealed') === 'card' || (e.kind||'sealed') === 'card-jp'){
     const r = cardByKey.get(libKey(e));
     return r && r.market != null ? r.market : null;
   }
@@ -335,12 +335,108 @@ function liveMarket(e){
   return p ? p.market_price : null;
 }
 function liveMsrp(e){
-  if ((e.kind||'sealed') === 'card') return null;
+  if ((e.kind||'sealed') === 'card' || (e.kind||'sealed') === 'card-jp') return null;
   const p = sealedById.get(e.productId);
   return p ? p.msrp : null;
 }
 const marketOf = e => { const m = liveMarket(e); return m != null ? m : (e.lastKnownMarket || 0); };
 const msrpOf = e => { const m = liveMsrp(e); return m != null ? m : (e.msrp != null ? e.msrp : null); };
+
+/* ---------- slab (graded) prices, v1.4.28 ----------
+   Via the Supabase slab-price Edge Function proxy (the PokeInvest key
+   lives only as a Supabase secret; see supabase/SLAB-PRICE-DEPLOY.md).
+   Works for guests; until the proxy is deployed every fetch fails
+   quietly and slab cells show "—". 24h cache in localStorage plus the
+   proxy's own 24h server cache. Attribution "Prices by PokeInvest"
+   links pokeinvest.io wherever graded data appears. */
+const SLAB_CACHE_KEY = 'fairbid_slab_cache_v1';
+const SLAB_TTL_MS = 24*60*60*1000;
+const slabMem = new Map();       // productId -> {t, payload}
+const slabPending = new Set();
+const slabFailedAt = new Map();
+const isCardKind = e => { const k = e.kind||'sealed'; return k==='card' || k==='card-jp'; };
+function parseGradeLabel(label){
+  const m = /^\s*([A-Za-z]+)\s+(\d+(?:\.\d+)?)\s*$/.exec(label || '');
+  if (!m || m[1].toUpperCase() === 'RAW') return null;
+  const g = parseFloat(m[2]);
+  return {grader: m[1].toUpperCase(), grade: Number.isInteger(g) ? String(g) : String(g)};
+}
+function slabEntries(payload){
+  let root = payload;
+  for (let i=0;i<2;i++){ if (root && typeof root==='object' && root.data && typeof root.data==='object') root = root.data; else break; }
+  const rows = root && Array.isArray(root.graded) ? root.graded : [];
+  const num = v => { const n = typeof v==='number' ? v : parseFloat(String(v==null?'':v).replace(/[$,]/g,'')); return isNaN(n) ? null : n; };
+  const pick = (o,keys) => { for (const k of keys) if (o[k] != null) return o[k]; return null; };
+  const out = [];
+  for (const r of rows){
+    if (!r || typeof r !== 'object') continue;
+    const grader = String(pick(r,['grader','company','grading_company']) || '').trim().toUpperCase();
+    const gm = /(\d+(?:\.\d+)?)\s*$/.exec(String(pick(r,['grade','grade_value']) ?? '').trim());
+    const price = num(pick(r,['median_usd','median','price_usd','price','value_usd','value']));
+    if (!grader || !gm || price == null || price <= 0) continue;
+    const g = parseFloat(gm[1]);
+    out.push({grader, grade: Number.isInteger(g) ? String(g) : String(g), price,
+      sales: num(pick(r,['sales','sale_count','count'])),
+      windowDays: num(pick(r,['window_days','window'])),
+      basis: pick(r,['basis']),
+      newest: pick(r,['newest_sale','newest_sale_date','last_sale_date','latest_sale','newest'])});
+  }
+  const rank = e => e.grader==='PSA' && e.grade==='10' ? 0 : e.grader==='PSA' && e.grade==='9' ? 1 : 2;
+  return out.sort((a,b) => rank(a)-rank(b) || a.grader.localeCompare(b.grader) || parseFloat(b.grade)-parseFloat(a.grade));
+}
+function slabEntryFor(productId, label){
+  const c = slabMem.get(productId), g = parseGradeLabel(label);
+  if (!c || !g) return null;
+  return slabEntries(c.payload).find(e => e.grader===g.grader && e.grade===g.grade) || null;
+}
+function slabStale(e){
+  if (e.basis && String(e.basis).toLowerCase() === 'last') return true;
+  const t = e.newest ? Date.parse(e.newest) : NaN;
+  return !isNaN(t) && (Date.now()-t) > 180*24*60*60*1000;
+}
+const slabUsd = e => e ? (slabStale(e) ? '~' : '') + usd(e.price) : '—';
+const pokeInvestLink = '<a href="https://pokeinvest.io" target="_blank" rel="noopener">Prices by PokeInvest</a>';
+try {
+  const rawCache = JSON.parse(localStorage.getItem(SLAB_CACHE_KEY) || '{}');
+  for (const [k,v] of Object.entries(rawCache))
+    if (v && v.payload) slabMem.set(Number(k), v);
+} catch(e){}
+function saveSlabCache(){
+  try {
+    const entries = [...slabMem.entries()].sort((a,b) => b[1].t-a[1].t).slice(0,200);
+    localStorage.setItem(SLAB_CACHE_KEY, JSON.stringify(Object.fromEntries(entries)));
+  } catch(e){}
+}
+function fetchSlab(productId, onDone){
+  if (!productId || slabPending.has(productId)) return;
+  const c = slabMem.get(productId);
+  if (c && Date.now()-c.t < SLAB_TTL_MS) return;
+  const failed = slabFailedAt.get(productId);
+  if (failed && Date.now()-failed < 10*60*1000) return;
+  slabPending.add(productId);
+  fetch(SUPABASE_URL + '/functions/v1/slab-price?product_id=' + productId,
+        {headers:{apikey:SUPABASE_KEY, Accept:'application/json'}})
+    .then(r => { if (!r.ok) throw new Error('slab proxy ' + r.status); return r.json(); })
+    .then(payload => {
+      if (!payload || !('data' in payload)) throw new Error('slab proxy bad payload');
+      slabMem.set(productId, {t:Date.now(), payload});
+      slabFailedAt.delete(productId);
+      saveSlabCache();
+      if (onDone) onDone();
+    })
+    .catch(() => { slabFailedAt.set(productId, Date.now()); })
+    .finally(() => slabPending.delete(productId));
+}
+function ensureSlab(productIds, onDone){
+  for (const id of productIds) fetchSlab(id, onDone);
+}
+/* Entry value: slab price for graded entries when fetched, else raw. */
+function slabValueOf(e){
+  if (!isCardKind(e) || !parseGradeLabel(e.grade)) return null;
+  const s = slabEntryFor(e.productId, e.grade);
+  return s ? s.price : null;
+}
+const valueOf = e => { const s = slabValueOf(e); return s != null ? s : marketOf(e); };
 
 /* ---------- accounts + sync (Supabase, Google sign-in) ----------
    REST + PKCE via fetch, no SDK/CDN: the publishable key is public by
@@ -790,7 +886,8 @@ function updateHeader(){
     (sealed ? ' (' + esc(sealed.price_date) + ')' : '') +
     '<br>Card prices: TCGplayer Market Price via TCGCSV' +
     (cards ? ' (' + esc(cards.price_date) + ')' : '') +
-    ' — one market price per printing; condition/grade pricing is not in the data yet.' +
+    ' — one raw market price per printing.' +
+    '<br>Graded prices: ' + pokeInvestLink + '.' +
     '<br>FairBid web is the price checker + collection/chase list. The live overlay ' +
     'over TikTok/Whatnot streams is Android-only (Apple does not allow apps to draw over other apps).' +
     '<br>Your collection and chase list are stored in this browser' +
@@ -992,8 +1089,8 @@ function cardDetail(r){
     '<img class="detailimg" alt="" src="https://tcgplayer-cdn.tcgplayer.com/product/' + r.id + '_400w.jpg" onerror="this.remove()">' +
     '<div class="kv"><div><div class="lbl">Market</div><div class="val">' + usd(r.market) + '</div></div>' +
     '<div><div class="lbl">Printing</div><div class="val small">' + esc(r.variant || 'Normal') + '</div></div></div>' +
-    '<p class="note">One market price per printing (as of ' + esc(cards ? cards.price_date : '') +
-    '); condition/grade pricing is not in the data yet, so value does not adjust for condition.</p>' +
+    '<p class="note">Raw market price, one per printing (as of ' + esc(cards ? cards.price_date : '') + ').</p>' +
+    '<div id="slab-section" data-product="' + r.id + '"></div>' +
     (siblings.length > 1 ? '<div class="secttl">Printing</div><div class="vchips">' + siblings.map(chip).join('') + '</div>' : '') +
     (others.length ? '<div class="secttl">Same card, other printings</div><div class="vchips">' + others.map(ochip).join('') + '</div>' : '') +
     '<div class="actions">' +
@@ -1002,6 +1099,37 @@ function cardDetail(r){
     '<a class="btn secondary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="' + esc(ebayCardUrl(r)) + '">eBay search</a>' +
     '<a class="btn secondary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.tcgplayer.com/product/' + r.id + '">TCGplayer</a>' +
     '</div>');
+  fillSlabSection(r.id);
+}
+function slabSectionHtml(productId, loading){
+  const c = slabMem.get(productId);
+  const entries = c ? slabEntries(c.payload) : [];
+  const psa10 = entries.find(e => e.grader==='PSA' && e.grade==='10') || null;
+  const psa9 = entries.find(e => e.grader==='PSA' && e.grade==='9') || null;
+  const others = entries.filter(e => e !== psa10 && e !== psa9);
+  const detail = e => {
+    const bits = [];
+    if (e.sales != null) bits.push(e.sales + ' sale' + (e.sales===1?'':'s') + (e.windowDays != null ? '/' + e.windowDays + 'd' : ''));
+    if (e.basis && String(e.basis).toLowerCase()==='last') bits.push('last sale');
+    else if (slabStale(e)) bits.push('stale');
+    return bits.join(' · ');
+  };
+  const cell = (label, e) => '<div><div class="lbl">' + label + '</div><div class="val">' +
+    slabUsd(e) + '</div>' + (e && detail(e) ? '<div class="note">' + esc(detail(e)) + '</div>' : '') + '</div>';
+  return '<div class="secttl">Graded prices</div>' +
+    '<div class="kv">' + cell('PSA 10', psa10) + cell('PSA 9', psa9) + '</div>' +
+    (loading ? '<p class="note">Loading graded prices…</p>' : '') +
+    others.map(e => '<div class="rowsub"><b>' + esc(e.grader + ' ' + e.grade) + '</b> ' +
+      slabUsd(e) + (detail(e) ? ' · ' + esc(detail(e)) : '') + '</div>').join('') +
+    '<p class="note">' + pokeInvestLink + '</p>';
+}
+function fillSlabSection(productId){
+  const el = $('#slab-section');
+  if (!el || Number(el.dataset.product) !== productId) return;
+  const c = slabMem.get(productId);
+  const fresh = c && Date.now()-c.t < SLAB_TTL_MS;
+  el.innerHTML = slabSectionHtml(productId, !fresh);
+  if (!fresh) fetchSlab(productId, () => fillSlabSection(productId));
 }
 function itemFor(kind, id, variant){
   if (kind === 'card' || kind === 'card-jp'){
@@ -1092,7 +1220,7 @@ let libFilter = {collection:'all', chase:'all'};
 let libSort = {collection:'value', chase:'closest'};
 function entrySub(e){
   const bits = [e.set];
-  if ((e.kind||'sealed') === 'card'){
+  if (isCardKind(e)){
     if (e.number) bits.push(e.number);
     if (e.variant) bits.push(e.variant);
     const cg = [e.condition, e.grade].filter(Boolean).join(' · ');
@@ -1108,7 +1236,7 @@ function filterChips(which){
 }
 function filtered(list, which){
   const f = libFilter[which];
-  return list.filter(e => f==='all' || (f==='cards' ? (e.kind||'sealed')==='card' : (e.kind||'sealed')==='sealed'));
+  return list.filter(e => f==='all' || (f==='cards' ? isCardKind(e) : (e.kind||'sealed')==='sealed'));
 }
 function normalizeSetKey(set){
   let out = String(set||'').toLowerCase().trim();
@@ -1117,12 +1245,29 @@ function normalizeSetKey(set){
   out = out.replace(/^(sm|xy|bw|swsh\d*|sv\d*|me\d*|ex|hgss|dp)\s*-\s*/, '');
   return out.replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ');
 }
-/* Assumed card cost (Paul Dec 12 2026): set booster-pack MSRP,
-   else that pack's market price, else none. */
+/* Assumed card cost (Paul Dec 12 2026; era-scoped Dec 13 2026):
+   ONLY Scarlet & Violet era sets through most current (Mega
+   Evolution included): set booster-pack MSRP, else that pack's
+   market price, else none. Pre-SV sets: cost unknown. */
+function assumedPackCostEligibleSet(set, isJapanese){
+  const name = String(set||'').trim();
+  const colon = name.indexOf(':');
+  if (colon > 0 && colon <= 6){
+    const code = name.slice(0, colon).trim().toUpperCase();
+    if (isJapanese ? /^(SV|M)/.test(code) : /^(SV|ME)/.test(code)) return true;
+  }
+  const lower = name.toLowerCase();
+  if (lower.includes('scarlet & violet') || lower.includes('scarlet and violet') ||
+      lower.includes('mega evolution')) return true;
+  const year = name.match(/\b(20\d\d)\b/);
+  return !!year && parseInt(year[1], 10) >= 2023;
+}
 function packCostBySet(){
   const best = new Map();
   for (const p of (sealed ? sealed.products : [])){
     if (p.type !== 'Booster pack') continue;
+    if (p.era !== 'Scarlet & Violet' && p.era !== 'Mega Evolution' &&
+        !(p.era == null && assumedPackCostEligibleSet(p.set, false))) continue;
     const key = normalizeSetKey(p.set);
     if (!key) continue;
     const cur = best.get(key);
@@ -1138,15 +1283,22 @@ function packCostBySet(){
   return out;
 }
 function assumedCostOf(e, packCost){
-  if ((e.kind||'sealed') !== 'card' || e.pricePaidEach != null) return null;
+  const kind = e.kind||'sealed';
+  if ((kind !== 'card' && kind !== 'card-jp') || e.pricePaidEach != null) return null;
+  if (!assumedPackCostEligibleSet(e.set, kind === 'card-jp')) return null;
   return packCost.get(normalizeSetKey(e.set)) || null;
 }
 function renderCollection(){
   const items = filtered(library.collection, 'collection');
   const packCost = packCostBySet();
+  // Graded entries value at slab price when fetched (v1.4.28);
+  // fetch only visible graded entries, cached.
+  ensureSlab(items.filter(e => isCardKind(e) && parseGradeLabel(e.grade))
+                 .map(e => e.productId), renderCollection);
+  const anySlabValued = items.some(e => slabValueOf(e) != null);
   let total = 0, paidKnown = 0, assumedKnown = 0, mktPaidKnown = 0, units = 0;
   for (const e of items){
-    const line = marketOf(e) * (e.quantity||1);
+    const line = valueOf(e) * (e.quantity||1);
     total += line; units += e.quantity||1;
     if (e.pricePaidEach != null){ paidKnown += e.pricePaidEach * (e.quantity||1); mktPaidKnown += line; }
     else { const a = assumedCostOf(e, packCost);
@@ -1157,7 +1309,7 @@ function renderCollection(){
   const sorted = items.slice().sort((a,b) =>
     libSort.collection === 'name' ? a.name.localeCompare(b.name) :
     libSort.collection === 'recent' ? (b.addedAtMs||0) - (a.addedAtMs||0) :
-    marketOf(b)*(b.quantity||1) - marketOf(a)*(a.quantity||1));
+    valueOf(b)*(b.quantity||1) - valueOf(a)*(a.quantity||1));
   $('#collection-body').innerHTML =
     '<div class="summary"><div class="lbl">Collection value</div><div class="big">' + usd(total) + '</div>' +
     '<div class="grid"><div><div class="lbl">Items</div>' + units + ' (' + items.length + ' entries)</div>' +
@@ -1166,13 +1318,15 @@ function renderCollection(){
       (assumedKnown ? '<div><div class="lbl">Assumed pack cost</div>' + usd(assumedKnown) + '</div>' : '') +
       '<div><div class="lbl">Gain / loss</div><span class="' + (gain>=0?'gap-pos':'gap-neg') + '">' +
       signedUsd(gain) + (costKnown ? ' (' + signedPct(gain/costKnown*100) + ')' : '') + '</span></div>') +
+    (anySlabValued ? '<div><div class="lbl">Graded values</div>' + pokeInvestLink + '</div>' : '') +
     '</div></div>' +
     filterChips('collection') +
     '<div class="controls"><select id="coll-sort" aria-label="Sort collection">' +
     '<option value="value">Sort: value</option><option value="name">Sort: name</option>' +
     '<option value="recent">Sort: recent</option></select></div>' +
     (sorted.length ? '<ul class="rows">' + sorted.map(e => {
-        const m = marketOf(e), line = m * (e.quantity||1);
+        const slab = isCardKind(e) ? slabEntryFor(e.productId, e.grade) : null;
+        const m = valueOf(e), line = m * (e.quantity||1);
         const paid = e.pricePaidEach;
         const assumed = assumedCostOf(e, packCost);
         const costEach = paid != null ? paid : (assumed ? assumed.amount : null);
@@ -1181,11 +1335,14 @@ function renderCollection(){
         return '<li><div class="rowmain"><div class="rowname">' + esc(e.name) +
           ((e.quantity||1) > 1 ? ' ×' + e.quantity : '') + '</div>' +
           '<div class="rowsub">' + esc(entrySub(e)) + '</div>' +
-          '<div class="rowsub">Market ' + usd(m) + ' each' +
+          '<div class="rowsub">' + (slab
+            ? esc(e.grade) + ' ' + slabUsd(slab) + ' each · PokeInvest · raw market ' + usd(marketOf(e))
+            : 'Market ' + usd(m) + ' each' +
+              (isCardKind(e) && parseGradeLabel(e.grade) ? ' (raw — slab price unavailable)' : '')) +
           ((e.kind||'sealed')==='sealed' ? ' · MSRP ' + (msrp==null ? 'not listed' : usd(msrp)) : '') +
           (paid != null ? ' · paid ' + usd(paid)
             : assumed ? ' · ' + assumed.label + ' ' + usd(assumed.amount)
-            : (e.kind||'sealed')==='card' ? ' · no pack price — cost unknown' : '') +
+            : ((e.kind||'sealed')==='card' || (e.kind||'sealed')==='card-jp') ? ' · cost unknown' : '') +
           (gl == null ? '' : ' · <span class="' + (gl>=0?'gap-pos':'gap-neg') + '">' + signedUsd(gl) +
             (costEach ? ' (' + signedPct(gl/(costEach*(e.quantity||1))*100) + ')' : '') + '</span>') + '</div>' +
           '<div class="rowbtns">' +
@@ -1203,6 +1360,11 @@ function renderCollection(){
 }
 function renderChase(){
   const items = filtered(library.chase, 'chase');
+  // PSA 10 (or the entry's own grade) next to target (v1.4.28).
+  ensureSlab(items.filter(e => isCardKind(e)).map(e => e.productId), renderChase);
+  const chaseSlab = e => isCardKind(e)
+    ? slabEntryFor(e.productId, parseGradeLabel(e.grade) ? e.grade : 'PSA 10') : null;
+  const anyChaseSlab = items.some(e => chaseSlab(e));
   const dist = e => e.targetPrice == null ? Infinity : marketOf(e) - e.targetPrice;
   const sorted = items.slice().sort((a,b) =>
     libSort.chase === 'name' ? a.name.localeCompare(b.name) :
@@ -1213,8 +1375,9 @@ function renderChase(){
     '<div class="controls"><select id="chase-sort" aria-label="Sort chase">' +
     '<option value="closest">Sort: closest to target</option><option value="value">Sort: value</option>' +
     '<option value="name">Sort: name</option></select></div>' +
+    (anyChaseSlab ? '<p class="note">Graded: ' + pokeInvestLink + '</p>' : '') +
     (sorted.length ? '<ul class="rows">' + sorted.map(e => {
-        const m = marketOf(e), msrp = msrpOf(e);
+        const m = marketOf(e), msrp = msrpOf(e), slab = chaseSlab(e);
         const d = e.targetPrice == null ? null : m - e.targetPrice;
         return '<li><div class="rowmain"><div class="rowname">★ ' + esc(e.name) + '</div>' +
           '<div class="rowsub">' + esc(entrySub(e)) + '</div>' +
@@ -1224,6 +1387,7 @@ function renderChase(){
             : 'target ' + usd(e.targetPrice) + ' · ' +
               (d <= 0 ? '<span class="gap-pos">at/below target (' + signedUsd(d) + ')</span>'
                       : signedUsd(d) + ' to go (' + signedPct(e.targetPrice ? d/e.targetPrice*100 : 0) + ')')) +
+          (slab ? ' · ' + esc(slab.grader + ' ' + slab.grade) + ' ' + slabUsd(slab) + ' · PokeInvest' : '') +
           (e.notes ? ' · ' + esc(e.notes) : '') + '</div>' +
           '<div class="rowbtns">' +
           '<button class="btn small" data-gotit="' + esc(e.entryId) + '">Got it</button>' +
