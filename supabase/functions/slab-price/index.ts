@@ -98,3 +98,154 @@ async function writeCache(productId: number, payload: unknown): Promise<void> {
         Prefer: "resolution=merge-duplicates",
       }),
       body: JSON.stringify({
+        product_id: productId,
+        payload,
+        fetched_at: new Date().toISOString(),
+      }),
+    });
+    cacheDebug = `write ${res.status} ${(await res.text()).slice(0, 200)} keylen=${(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY") ?? "").length} url=${Deno.env.get("SUPABASE_URL") ?? "none"}`;
+  } catch (e) {
+    cacheDebug = `write threw ${String(e).slice(0, 200)}`;
+  }
+}
+
+async function parseProductId(req: Request): Promise<number | null> {
+  const url = new URL(req.url);
+  let raw: string | null = url.searchParams.get("product_id");
+  if (raw == null && req.method === "POST") {
+    try {
+      const body = await req.json();
+      if (body != null && typeof body === "object") {
+        const v = (body as Record<string, unknown>)["product_id"];
+        raw = v == null ? null : String(v);
+      }
+    } catch (_) {
+      raw = null;
+    }
+  }
+  if (raw == null || !/^\d{1,12}$/.test(raw.trim())) return null;
+  const id = Number(raw.trim());
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+Deno.serve(async (req: Request): Promise<Response> => {
+  if (req.method === "OPTIONS") {
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
+  if (req.method !== "GET" && req.method !== "POST") {
+    return json({ error: "method not allowed" }, 405);
+  }
+  if (req.headers.get("apikey") !== EXPECTED_APIKEY) {
+    return json({ error: "missing or wrong apikey header" }, 401);
+  }
+  const productId = await parseProductId(req);
+  if (productId == null) {
+    return json({ error: "product_id must be a positive integer" }, 400);
+  }
+
+  const cached = await readCache(productId);
+  const cachedAgeMs = cached
+    ? Date.now() - Date.parse(cached.fetched_at)
+    : Number.POSITIVE_INFINITY;
+  if (cached && cachedAgeMs < CACHE_TTL_MS) {
+    return json({
+      product_id: productId,
+      fetched_at: cached.fetched_at,
+      cached: true,
+      stale: false,
+      data: cached.payload,
+    });
+  }
+
+  const apiKey = Deno.env.get("POKEINVEST_API_KEY");
+  if (!apiKey) {
+    // Secret not set yet: serve stale cache if we have it, else a
+    // clean 502 the clients render as "—".
+    if (cached) {
+      return json({
+        product_id: productId,
+        fetched_at: cached.fetched_at,
+        cached: true,
+        stale: true,
+        data: cached.payload,
+      });
+    }
+    return json({ error: "POKEINVEST_API_KEY secret is not set" }, 502);
+  }
+
+  let upstream: Response;
+  try {
+    upstream = await fetch(`${POKEINVEST_BASE}/${productId}`, {
+      headers: { "X-API-Key": apiKey, Accept: "application/json" },
+    });
+  } catch (_) {
+    if (cached) {
+      return json({
+        product_id: productId,
+        fetched_at: cached.fetched_at,
+        cached: true,
+        stale: true,
+        data: cached.payload,
+      });
+    }
+    return json({ error: "upstream fetch failed" }, 502);
+  }
+
+  if (upstream.status === 404) {
+    // Unknown product: cache an empty graded set for 24h so repeat
+    // lookups don't burn quota. Clients render "—".
+    const empty = { graded: [], ungraded: null, population: null };
+    await writeCache(productId, empty);
+    return json({
+      product_id: productId,
+      fetched_at: new Date().toISOString(),
+      cached: false,
+      stale: false,
+      data: empty,
+    });
+  }
+  if (!upstream.ok) {
+    if (cached) {
+      return json({
+        product_id: productId,
+        fetched_at: cached.fetched_at,
+        cached: true,
+        stale: true,
+        data: cached.payload,
+      });
+    }
+    return json(
+      { error: `upstream returned ${upstream.status}` },
+      502,
+    );
+  }
+
+  const body = await upstream.json().catch(() => null);
+  if (body == null || typeof body !== "object") {
+    if (cached) {
+      return json({
+        product_id: productId,
+        fetched_at: cached.fetched_at,
+        cached: true,
+        stale: true,
+        data: cached.payload,
+      });
+    }
+    return json({ error: "upstream returned non-JSON" }, 502);
+  }
+  // PokeInvest wraps the payload in `data`; cache/serve that inner
+  // object (graded/ungraded/population). Tolerate an unwrapped body.
+  const data =
+    "data" in body && (body as Record<string, unknown>)["data"] != null
+      ? (body as Record<string, unknown>)["data"]
+      : body;
+  await writeCache(productId, data);
+  return json({
+    product_id: productId,
+    fetched_at: new Date().toISOString(),
+    cached: false,
+    stale: false,
+    cache_debug: cacheDebug,
+    data,
+  });
+});
