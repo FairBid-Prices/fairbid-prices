@@ -88,10 +88,9 @@ async function readCache(productId: number): Promise<CacheRow | null> {
   return null;
 }
 
-let cacheDebug = "";
 async function writeCache(productId: number, payload: unknown): Promise<void> {
   try {
-    const res = await fetch(cacheUrl(""), {
+    await fetch(cacheUrl(""), {
       method: "POST",
       headers: serviceHeaders({
         "Content-Type": "application/json",
@@ -103,9 +102,7 @@ async function writeCache(productId: number, payload: unknown): Promise<void> {
         fetched_at: new Date().toISOString(),
       }),
     });
-    cacheDebug = `write ${res.status} ${(await res.text()).slice(0, 200)} keylen=${(Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_SECRET_KEY") ?? "").length} url=${Deno.env.get("SUPABASE_URL") ?? "none"}`;
   } catch (e) {
-    cacheDebug = `write threw ${String(e).slice(0, 200)}`;
   }
 }
 
@@ -245,7 +242,6 @@ Deno.serve(async (req: Request): Promise<Response> => {
     fetched_at: new Date().toISOString(),
     cached: false,
     stale: false,
-    cache_debug: cacheDebug,
     data,
   });
 });
