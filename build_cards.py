@@ -175,10 +175,18 @@ def build(price_date, groups, products_by_group, prices_by_group):
         )
         # intern() stored the id; replace with the full set row once.
         if isinstance(sets[sidx], int):
+            # JP groups name the set code as a prefix
+            # ("S12a: VSTAR Universe"); abbreviation is often
+            # empty there. Code is printed bottom-left on JP
+            # cards and is the exact-match key (v1.4.25).
+            gname = group.get("name") or ""
+            abbrev = group.get("abbreviation") or ""
+            if not abbrev and ":" in gname:
+                abbrev = gname.split(":", 1)[0].strip()
             sets[sidx] = [
                 gid,
-                group.get("name") or "",
-                group.get("abbreviation") or "",
+                gname,
+                abbrev,
                 (group.get("publishedOn") or "")[:10],
             ]
         priced = set()
@@ -237,6 +245,13 @@ def main():
                         help="refetch from TCGCSV even if today's cache exists")
     parser.add_argument("--out", default=DEFAULT_OUT,
                         help="output path (default: cards.json next to this script)")
+    parser.add_argument("--category", type=int,
+                        default=POKEMON_CATEGORY_ID,
+                        help="TCGCSV category (3=Pokemon EN, 85=Pokemon Japan)")
+    parser.add_argument("--since", default="",
+                        help="only groups published on/after YYYY-MM-DD")
+    parser.add_argument("--min-rows", type=int, default=10000,
+                        help="refuse to publish below this row count")
     args = parser.parse_args()
 
     try:
@@ -246,7 +261,8 @@ def main():
               file=sys.stderr)
         return 1
     price_date = last_updated[:10]
-    cache_dir = os.path.join(CACHE_ROOT, price_date)
+    cache_dir = os.path.join(CACHE_ROOT, price_date,
+                             str(args.category))
 
     # Never publish older than the existing file (same guard as sealed).
     if os.path.exists(args.out) and not args.force:
@@ -263,9 +279,12 @@ def main():
     try:
         groups_page = fetch_cached(
             cache_dir, "groups.json",
-            f"{TCGCSV_BASE}/tcgplayer/{POKEMON_CATEGORY_ID}/groups",
+            f"{TCGCSV_BASE}/tcgplayer/{args.category}/groups",
             args.force)
         groups = groups_page.get("results", [])
+        if args.since:
+            groups = [g for g in groups
+                      if (g.get("publishedOn") or "")[:10] >= args.since]
         products_by_group = {}
         prices_by_group = {}
         for i, group in enumerate(groups):
@@ -273,11 +292,11 @@ def main():
             try:
                 products_by_group[gid] = fetch_cached(
                     cache_dir, f"{gid}-products.json",
-                    f"{TCGCSV_BASE}/tcgplayer/{POKEMON_CATEGORY_ID}/{gid}/products",
+                    f"{TCGCSV_BASE}/tcgplayer/{args.category}/{gid}/products",
                     args.force).get("results", [])
                 prices_by_group[gid] = fetch_cached(
                     cache_dir, f"{gid}-prices.json",
-                    f"{TCGCSV_BASE}/tcgplayer/{POKEMON_CATEGORY_ID}/{gid}/prices",
+                    f"{TCGCSV_BASE}/tcgplayer/{args.category}/{gid}/prices",
                     args.force).get("results", [])
             except Exception as exc:
                 print(f"WARNING: group {gid} failed: {exc}", file=sys.stderr)
@@ -288,7 +307,7 @@ def main():
         return 1
 
     catalog = build(price_date, groups, products_by_group, prices_by_group)
-    if catalog["card_count"] < 10000:
+    if catalog["card_count"] < args.min_rows:
         print(f"ERROR: only {catalog['card_count']} card rows built; "
               "refusing to publish a truncated catalog.", file=sys.stderr)
         return 1
