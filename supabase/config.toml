@@ -2,3 +2,4 @@ project_id = "lhexhgiaykdhxeusjikv"
 
 [functions.slab-price]
 verify_jwt = false
+ 
