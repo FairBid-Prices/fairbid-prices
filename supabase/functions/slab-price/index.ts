@@ -1,0 +1,100 @@
+// FairBid slab-price proxy (v1.4.28) — Supabase Edge Function.
+//
+// Why this exists: graded (slab) prices come from PokeInvest, whose API
+// key must never ship in the APK or the web JS. This function holds the
+// key as a Supabase secret (POKEINVEST_API_KEY), caches each product's
+// payload for 24h in public.slab_price_cache (see
+// supabase/slab-price-cache.sql), and serves guests and signed-in users
+// alike. Deploy steps: supabase/SLAB-PRICE-DEPLOY.md.
+//
+// Auth model: JWT verification is OFF for this function (dashboard
+// toggle — see deploy doc). The new-style publishable key
+// (sb_publishable_…) is not a JWT, so verify_jwt would reject guest
+// calls that carry it; turning it off is the robust option. As friction
+// against casual scraping, callers must send the FairBid publishable
+// key in the `apikey` header (it is public by design — it already ships
+// in the app/web — so this is not a security boundary; the 24h cache is
+// what protects the PokeInvest quota: at most one upstream call per
+// product per day, however many clients ask).
+//
+// Request:  GET  /functions/v1/slab-price?product_id=517045
+//           POST /functions/v1/slab-price  {"product_id": 517045}
+//           header: apikey: <publishable key>
+// Response: 200 {"product_id":…, "fetched_at":"…", "cached":bool,
+//                "stale":bool, "data": <PokeInvest payload data>}
+//           400 bad product_id · 401 missing/wrong apikey ·
+//           502 upstream failed and no cached copy exists.
+
+const POKEINVEST_BASE = "https://www.pokeinvest.io/api/prices";
+const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+// Public by design (ships in app + web); used only as the apikey check.
+const EXPECTED_APIKEY = "sb_publishable_0Tza-cUH_tF0fJxTN-6LFA_g8r-N98R";
+
+const corsHeaders: Record<string, string> = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "apikey, authorization, content-type, x-client-info",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+};
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
+// Service-role access to the cache table via PostgREST (no SDK import,
+// so the dashboard paste stays a single self-contained file).
+// SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY are auto-provided to Edge
+// Functions. The service key may be a legacy JWT or a new sb_secret_…
+// key: the latter belongs in `apikey` only, never in Authorization.
+function serviceHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ??
+    Deno.env.get("SUPABASE_SECRET_KEY") ?? "";
+  const headers: Record<string, string> = { apikey: key, ...extra };
+  if (key.split(".").length === 3) {
+    headers["Authorization"] = `Bearer ${key}`;
+  }
+  return headers;
+}
+
+function cacheUrl(query: string): string {
+  const base = (Deno.env.get("SUPABASE_URL") ?? "").replace(/\/$/, "");
+  return `${base}/rest/v1/slab_price_cache${query}`;
+}
+
+interface CacheRow {
+  payload: unknown;
+  fetched_at: string;
+}
+
+async function readCache(productId: number): Promise<CacheRow | null> {
+  try {
+    const res = await fetch(
+      cacheUrl(
+        `?product_id=eq.${productId}&select=payload,fetched_at&limit=1`,
+      ),
+      { headers: serviceHeaders() },
+    );
+    if (!res.ok) return null;
+    const rows = await res.json().catch(() => null);
+    if (Array.isArray(rows) && rows.length > 0) return rows[0] as CacheRow;
+  } catch (_) {
+    // Cache read failure must not break the proxy; fall through to
+    // the upstream fetch.
+  }
+  return null;
+}
+
+let cacheDebug = "";
+async function writeCache(productId: number, payload: unknown): Promise<void> {
+  try {
+    const res = await fetch(cacheUrl(""), {
+      method: "POST",
+      headers: serviceHeaders({
+        "Content-Type": "application/json",
+        Prefer: "resolution=merge-duplicates",
+      }),
+      body: JSON.stringify({
