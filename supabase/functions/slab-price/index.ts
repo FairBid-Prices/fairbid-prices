@@ -3,7 +3,7 @@
 // Why this exists: graded (slab) prices come from PokeInvest, whose API
 // key must never ship in the APK or the web JS. This function holds the
 // key as a Supabase secret (POKEINVEST_API_KEY), caches each product's
-// payload for 24h in public.slab_price_cache (see
+// payload for 7 days in public.slab_price_cache (see
 // supabase/slab-price-cache.sql), and serves guests and signed-in users
 // alike. Deploy steps: supabase/SLAB-PRICE-DEPLOY.md.
 //
@@ -26,7 +26,9 @@
 //           502 upstream failed and no cached copy exists.
 
 const POKEINVEST_BASE = "https://www.pokeinvest.io/api/prices";
-const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+// v1.4.45: 7 days (was 24h) — free quota out until Jan 1;
+// stale still served on upstream error after that.
+const CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Public by design (ships in app + web); used only as the apikey check.
 const EXPECTED_APIKEY = "sb_publishable_0Tza-cUH_tF0fJxTN-6LFA_g8r-N98R";
