@@ -2,4 +2,6 @@ project_id = "lhexhgiaykdhxeusjikv"
 
 [functions.slab-price]
 verify_jwt = false
- 
+
+[functions.visual-id]
+verify_jwt = false
