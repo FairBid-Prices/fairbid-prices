@@ -42,6 +42,9 @@ header .spacer{flex:1;}
 main{max-width:760px; margin:0 auto; padding:8px 10px 4px;}
 .tab{display:none;}
 .tab.active{display:block;}
+.subtabs{display:flex;gap:0;margin:2px 0 8px;border:1px solid var(--green);border-radius:9px;overflow:hidden;background:#fff;}
+.subtabs button{flex:1;border:none;background:transparent;color:var(--green);padding:8px 6px;font-size:13px;font-weight:700;cursor:pointer;min-height:38px;}
+.subtabs button.on{background:var(--green);color:var(--cream);}
 .controls{display:flex; flex-wrap:wrap; gap:6px; margin:2px 0 8px;}
 .controls input[type=search]{
   flex:1 1 100%; font-size:16px; padding:9px 11px; border:1px solid var(--line);
@@ -208,16 +211,18 @@ form .check input{width:20px; height:20px; min-height:0;}
   </section>
 
   <section class="tab" id="tab-collection">
+    <div class="subtabs" role="tablist" aria-label="Collection">
+      <button type="button" data-collview="collection" class="on">Collection</button>
+      <button type="button" data-collview="pending" id="pending-subtab">Pending</button>
+    </div>
     <div id="collection-body"></div>
+    <div id="pending-body" style="display:none"></div>
   </section>
 
   <section class="tab" id="tab-chase">
     <div id="chase-body"></div>
   </section>
 
-  <section class="tab" id="tab-pending">
-    <div id="pending-body"></div>
-  </section>
 </main>
 <footer id="footer"></footer>
 
@@ -226,7 +231,6 @@ form .check input{width:20px; height:20px; min-height:0;}
   <button data-tab="cards"><span class="ico">🂡</span>Cards</button>
   <button data-tab="collection"><span class="ico">★</span>Collection</button>
   <button data-tab="chase"><span class="ico">◎</span>Chase</button>
-  <button data-tab="pending"><span class="ico">🏆</span>Pending</button>
 </nav>
 
 <div class="overlay" id="overlay"><div class="sheet" id="sheet"></div></div>
@@ -241,6 +245,7 @@ const DATA_BASE = 'https://raw.githubusercontent.com/FairBid-Prices/fairbid-pric
 const SEALED_URL = DATA_BASE + 'products.json';
 const CARDS_URL = DATA_BASE + 'cards.json.gz';
 const CARDS_JP_URL = DATA_BASE + 'cards-jp.json.gz';
+const JP_MAP_URL = DATA_BASE + 'jp-map.json.gz'; // EN->JP counterpart prices (v1.4.35)
 const LIB_KEY = 'fairbid_library_v1';
 const CONDITIONS = ['NM','LP','MP','HP','DMG'];
 const GRADES = ['Raw','PSA 10','PSA 9','PSA 8','CGC 10','CGC 9.5','CGC 9','BGS 10','BGS 9.5','BGS 9','SGC 10','Other graded'];
@@ -299,6 +304,7 @@ let cards = null;           // decoded columnar catalog
 let cardRows = [];          // {id,name,set,abbr,number,rarity,variant,market}
 let cardByKey = new Map();  // 'card:<id>:<variant>' -> row
 let cardIndex = null;       // {tokens:[sorted], postings:Map, byNumber:Map}
+let jpMap = null;           // '<enId>|<enVariant>' -> [jpId, jpCents, jpSet, jpNumber]
 let library = loadLibrary();
 
 function loadLibrary(){
@@ -823,6 +829,8 @@ async function fetchSealed(){
 }
 async function fetchCards(){ return fetchCardsFrom(CARDS_URL); }
 async function fetchCardsJp(){ return fetchCardsFrom(CARDS_JP_URL); }
+async function fetchJpMap(){ return fetchCardsFrom(JP_MAP_URL); }
+function applyJpMap(data){ jpMap = (data && data.map) || null; }
 async function fetchCardsFrom(url){
   const r = await fetch(url + '?t=' + Date.now(), {cache:'no-cache'});
   if (!r.ok) throw new Error('HTTP ' + r.status);
@@ -1070,6 +1078,15 @@ function sealedDetail(p){
     '<a class="btn secondary" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://www.tcgplayer.com/product/' + p.id + '">TCGplayer</a>' +
     '</div>');
 }
+function jpnCell(r){
+  // JPN counterpart price (v1.4.35): mapped EN printings only;
+  // no entry = honest blank, never a guessed pair.
+  if (!jpMap || r.lang === 'JP') return '';
+  const hit = jpMap[r.id + '|' + r.variant];
+  if (!hit || hit[1] == null) return '';
+  return '<div><div class="lbl">JPN</div><div class="val">' + usd(hit[1] / 100) + '</div>' +
+    '<div class="note">' + esc(hit[2] || '') + (hit[3] ? ' ' + esc(hit[3]) : '') + '</div></div>';
+}
 function cardDetail(r){
   const siblings = cardRows.filter(x => x.id === r.id);
   const others = cardRows.filter(x => x.name === r.name && x.id !== r.id)
@@ -1088,6 +1105,7 @@ function cardDetail(r){
     libBadge(r.kind, r.id, r.variant) +
     '<img class="detailimg" alt="" src="https://tcgplayer-cdn.tcgplayer.com/product/' + r.id + '_400w.jpg" onerror="this.remove()">' +
     '<div class="kv"><div><div class="lbl">Market</div><div class="val">' + usd(r.market) + '</div></div>' +
+    jpnCell(r) +
     '<div><div class="lbl">Printing</div><div class="val small">' + esc(r.variant || 'Normal') + '</div></div></div>' +
     '<p class="note">Raw market price, one per printing (as of ' + esc(cards ? cards.price_date : '') + ').</p>' +
     '<div id="slab-section" data-product="' + r.id + '"></div>' +
@@ -1217,6 +1235,14 @@ function addForm(kind, id, variant, dest, preset){
 
 /* ---------- library tabs ---------- */
 let libFilter = {collection:'all', chase:'all'};
+let collView = 'collection'; // Pending lives inside Collection (like the app)
+function setCollView(v){
+  collView = v === 'pending' ? 'pending' : 'collection';
+  document.querySelectorAll('[data-collview]').forEach(b =>
+    b.classList.toggle('on', b.dataset.collview === collView));
+  $('#collection-body').style.display = collView === 'collection' ? '' : 'none';
+  $('#pending-body').style.display = collView === 'pending' ? '' : 'none';
+}
 let libSort = {collection:'value', chase:'closest'};
 function entrySub(e){
   const bits = [e.set];
@@ -1410,6 +1436,8 @@ function libraryToolbar(){
     '<p class="note">Export/import uses the same format as the FairBid Android app, so a library can move between them.</p>';
 }
 function renderPending(){
+  const n = (library.pending || []).length;
+  $('#pending-subtab').textContent = n ? 'Pending (' + n + ')' : 'Pending';
   const items = (library.pending || []).slice()
     .sort((a,b) => (b.wonAtMs||b.addedAtMs||0) - (a.wonAtMs||a.addedAtMs||0));
   const totalPaid = items.reduce((s,e) => s + (e.amountPaid || 0), 0);
@@ -1600,6 +1628,8 @@ document.addEventListener('click', e => {
   if (liS){ const p = sealedById.get(Number(liS.dataset.sealed)); if (p) sealedDetail(p); return; }
   const liC = e.target.closest('[data-card]');
   if (liC){ const r = cardByKey.get(liC.dataset.card); if (r) cardDetail(r); return; }
+  const cv = e.target.closest('[data-collview]');
+  if (cv){ setCollView(cv.dataset.collview); return; }
   const lf = e.target.closest('[data-libfilter]');
   if (lf){ const [which, f] = lf.dataset.libfilter.split(':'); libFilter[which] = f; renderLibrary(); return; }
   const btn = e.target.closest('button'); if (!btn) return;
@@ -1682,6 +1712,7 @@ window.addEventListener('online', () => syncNow('online'));
         esc(err.message) + '<br>Check your connection and reload.</div>';
     }),
     loadCatalog('cards-jp', fetchCardsJp, applyCardsJp).catch(() => {}),
+    loadCatalog('jp-map', fetchJpMap, applyJpMap).catch(() => {}),
     loadCatalog('cards', fetchCards, applyCards).catch(err => {
       $('#cards-list').innerHTML = '<div class="empty"><b>Could not load card prices.</b><br>' +
         esc(err.message) + '<br>Check your connection and reload.</div>';
