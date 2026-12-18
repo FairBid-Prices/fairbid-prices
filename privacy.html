@@ -16,7 +16,7 @@ a{color:#0B5D3B} .muted{color:#6B675E;font-size:13px}
 <body>
 <main>
 <h1>FairBid Privacy Policy</h1>
-<p class="muted">Effective December 12, 2026 · <a href="./">Back to FairBid</a></p>
+<p class="muted">Effective December 18, 2026 · <a href="./">Back to FairBid</a></p>
 
 <p>FairBid is a price checker and collection/chase-list tracker for Pokémon
 sealed products and single cards. It works without an account. This page
@@ -32,12 +32,35 @@ explains what happens to your data if you choose to sign in.</p>
   — product/card names, quantities, prices you paid, target prices, notes,
   condition/grade, and edit timestamps.</li>
 </ul>
-<p>We do not collect location, contacts, photos, or browsing history. There
-are no ads and no analytics or tracking scripts.</p>
+<p>We do not collect location, contacts, photos, or browsing history.
+The Android app shows ads (Google AdMob) outside the overlay; the overlay
+itself is ad-free. There are no analytics or tracking scripts on this
+website.</p>
+
+<h2>Contact and feedback</h2>
+<p>If you use Contact us in the app, we receive the type and message you
+write, the reply email only if you provide one, and your app version and
+device model. If in-app sending fails, the app offers to send the same
+message by email to getfairbid@gmail.com instead. Feedback is used only to
+respond and improve FairBid.</p>
+
+<h2>Optional overlay diagnostics (off by default)</h2>
+<p>Overlay diagnostics are <b>off unless you explicitly turn on</b>
+"Share overlay diagnostics" in the Account tab. If you turn it on, overlay
+scans send: the OCR text FairBid reads on screen (the chat column is
+excluded), the matched card/printing and confidence tier, visual-ID
+results, arrow and "Wrong?" corrections, lot/presence diagnostics, app
+version, and device model. This is used only to fix card
+misidentifications. <b>No video, screenshots, frames, audio, account
+email, or collection/chase data is sent</b> by diagnostics. Turning the
+toggle off stops sending immediately. Diagnostic rows are kept only as
+long as needed for debugging (target: deleted within 90 days); email us to
+request earlier deletion.</p>
 
 <h2>How it is used and stored</h2>
 <p>Account data is used only to sign you in and sync your library across
-your devices. It is stored with Supabase (our database/auth provider) and
+your devices. Feedback and opted-in diagnostics are stored with Supabase
+in insert-only tables that app clients cannot read back. It is stored with Supabase (our database/auth provider) and
 protected by row-level security so each account can access only its own
 entries. Google processes sign-in; we never see your Google password.
 Price data comes from Pallet.Club / TCGplayer Market Price via public daily
@@ -56,6 +79,8 @@ providers named above as needed to run the service, or if required by law.</p>
   we will complete it within 30 days.</li>
   <li><b>Sign out:</b> signing out stops syncing; your local library stays
   on the device.</li>
+  <li><b>Diagnostics:</b> off by default; turn "Share overlay diagnostics"
+  off in the Account tab at any time to stop it immediately.</li>
 </ul>
 
 <h2>Children</h2>
@@ -65,8 +90,7 @@ child under 13 has created an account, contact us and we will delete it.</p>
 <h2>Changes and contact</h2>
 <p>If this policy changes materially, the new version will be posted here
 with a new effective date. Questions or data requests:
-<a href="https://github.com/FairBid-Prices/fairbid-prices/issues">open an
-issue on the FairBid-Prices GitHub repo</a>.</p>
+<a href="mailto:getfairbid@gmail.com">getfairbid@gmail.com</a>.</p>
 </main>
 </body>
 </html>
