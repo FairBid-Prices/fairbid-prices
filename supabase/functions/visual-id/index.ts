@@ -112,6 +112,27 @@ function normalizeDetection(raw: unknown): Obj | null {
   };
 }
 
+
+// Server daily cap + per-IP limit (v1.4.53, supabase/security-limits.sql).
+// Fail-open if SQL not run yet so deploy order cannot break the app.
+async function rateAllowed(req: Request, scope: string, globalCap: number, ipCap: number): Promise<boolean> {
+  try {
+    const url = Deno.env.get("SUPABASE_URL");
+    const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!url || !key) return true;
+    const ip = (req.headers.get("x-forwarded-for") ?? "unknown").split(",")[0].trim();
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+    const ipHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
+    const res = await fetch(`${url}/rest/v1/rpc/proxy_usage_hit`, {
+      method: "POST",
+      headers: { apikey: key, Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_scope: scope, p_ip_hash: ipHash, p_global_cap: globalCap, p_ip_cap: ipCap }),
+    });
+    if (!res.ok) return true;
+    return (await res.json()) === true;
+  } catch (_) { return true; }
+}
+
 Deno.serve(async (req: Request): Promise<Response> => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders });
@@ -140,6 +161,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     return json({ error: "body must be a JPEG" }, 400);
   }
 
+  if (!(await rateAllowed(req, "visual-id", 250, 80))) {
+    return json({ error: "daily visual limit reached" }, 429);
+  }
   const form = new FormData();
   form.append(
     "image",
