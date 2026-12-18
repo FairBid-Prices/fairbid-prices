@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FairBid — Sealed &amp; Card Prices</title>
 <meta name="description" content="FairBid web: Pokémon sealed and single-card market prices, MSRP vs market, collection and chase list.">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://getfairbid.github.io https://fairbid-prices.github.io https://raw.githubusercontent.com https://lhexhgiaykdhxeusjikv.supabase.co; base-uri 'self'; form-action 'self' https://lhexhgiaykdhxeusjikv.supabase.co">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https:; connect-src 'self' https://getfairbid.app https://getfairbid.github.io https://fairbid-prices.github.io https://raw.githubusercontent.com https://lhexhgiaykdhxeusjikv.supabase.co; base-uri 'self'; form-action 'self' https://lhexhgiaykdhxeusjikv.supabase.co">
 <meta name="theme-color" content="#0B5D3B">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -242,10 +242,10 @@ form .check input{width:20px; height:20px; min-height:0;}
    FairBid-Prices GitHub repo. Library: localStorage, schema v2 (same shape
    as the Android app export). Optional Google sign-in syncs the
    library via Supabase; guest mode is local-only. No tracking. */
-const DATA_BASES = ['https://getfairbid.github.io/fairbid-prices/',
-  'https://fairbid-prices.github.io/fairbid-prices/',
-  'https://raw.githubusercontent.com/FairBid-Prices/fairbid-prices/main/',
-  'https://raw.githubusercontent.com/GetFairBid/fairbid-prices/main/'];
+const DATA_BASES = ['https://getfairbid.app/',
+  'https://getfairbid.github.io/fairbid-prices/',
+  'https://raw.githubusercontent.com/GetFairBid/fairbid-prices/main/',
+  'https://raw.githubusercontent.com/FairBid-Prices/fairbid-prices/main/'];
 async function fetchData(file){
   let last;
   for (const b of DATA_BASES){
