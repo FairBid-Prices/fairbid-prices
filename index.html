@@ -749,9 +749,12 @@ async function syncNow(reason){
     const mine = [...byEntry.values()];
     if (mine.length){
       const rowFor = o => {
-        const kind = o.payload && o.payload.kind === 'card' ? 'card' : 'sealed';
+        // DB kind column allows only sealed/card; keep card-jp in
+        // payload/library_key, map column to card (Dec 18 fix).
+        const rawKind = o.payload && (o.payload.kind === 'card' || o.payload.kind === 'card-jp') ? o.payload.kind : 'sealed';
+        const kind = rawKind === 'sealed' ? 'sealed' : 'card';
         const payload = Object.assign({}, o.payload,
-          {kind, entryId: o.entryId, updatedAtMs: o.updatedAtMs});
+          {kind: rawKind, entryId: o.entryId, updatedAtMs: o.updatedAtMs});
         return {user_id: s.user.id, entry_id: o.entryId,
           list_type: o.listType === 'chase' ? 'chase' : 'collection', kind,
           library_key: libKey(payload), payload,
