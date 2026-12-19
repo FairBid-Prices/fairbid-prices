@@ -5,3 +5,6 @@ verify_jwt = false
 
 [functions.visual-id]
 verify_jwt = false
+
+[functions.telemetry-summary]
+verify_jwt = false
