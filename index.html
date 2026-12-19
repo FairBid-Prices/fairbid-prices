@@ -554,7 +554,10 @@ async function signInGoogle(){
   const verifier = b64url(crypto.getRandomValues(new Uint8Array(48)).buffer);
   const challenge = b64url(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)));
   storeJson(PKCE_KEY, verifier);
-  const redirect = location.origin + location.pathname;
+  /* Canonical redirect: old github.io origins 404 after the repo transfer,
+     and Supabase only honors redirect_to values in its allowlist
+     (Authentication -> URL Configuration must list https://getfairbid.app/**). */
+  const redirect = 'https://getfairbid.app/';
   location.href = SUPABASE_URL + '/auth/v1/authorize?provider=google' +
     '&redirect_to=' + encodeURIComponent(redirect) +
     '&code_challenge=' + challenge + '&code_challenge_method=s256';
